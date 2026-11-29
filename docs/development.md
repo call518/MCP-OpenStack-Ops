@@ -21,6 +21,15 @@ versions come from `uv.lock`; see
 [OpenStack SDK version for older releases](configuration.md#openstack-sdk-version-for-older-releases)
 for changing the openstacksdk version.
 
+Lint with [ruff](https://docs.astral.sh/ruff/), installed by the `dev` extra:
+
+```bash
+uv run ruff check .
+```
+
+ruff uses its default rules except `BLE001` (see `[tool.ruff.lint]` in
+`pyproject.toml`). CI does not run ruff.
+
 ## Local testing against a cloud
 
 ```bash

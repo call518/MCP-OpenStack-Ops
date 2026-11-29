@@ -21,6 +21,15 @@ uv run python -m pytest -q tests
 [구 버전 OpenStack용 SDK 버전](configuration.ko.md#구-버전-openstack용-sdk-버전)을
 참고하세요.
 
+lint에는 `dev` extra로 설치되는 [ruff](https://docs.astral.sh/ruff/)를 씁니다.
+
+```bash
+uv run ruff check .
+```
+
+ruff는 `BLE001`을 뺀 기본 규칙을 씁니다(`pyproject.toml`의 `[tool.ruff.lint]` 참고).
+CI는 ruff를 실행하지 않습니다.
+
 ## 클라우드 대상 로컬 테스트
 
 ```bash
