@@ -993,3 +993,71 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
     않았습니다. 테스트 리소스는 모두 삭제되어 없음을 확인했고, metadata agent는 다시
     활성화했으며 Barbican 설정은 복원했습니다. 이 full run은 이 리비전에 등록된 모든 도구를
     다루며, 위의 2026-11-04 snapshot은 그 리비전의 기록으로 남습니다.
+- **Hibiscus live check 수정 뒤 로컬 단위 테스트 (2026-11-29, `318e7af` 기반의 커밋 전
+  작업 트리):** fastmcp 4.2.2와 고정된 openstacksdk 4.24.0으로 `uv run pytest -q`를
+  실행해 896/896 (100%), 실패와 skip 없음(이전 886/886). 새 테스트 10건은 아래 live
+  check에서 찾은 결함을 다룹니다. `set_server_migration`과 `get_server_migrations`는
+  show, abort, force_complete에서 openstacksdk에 migration ID, 서버 순으로 넘기고(이전에는
+  뒤바뀜) 없는 migration ID는 각각 오류입니다. `set_floating_ip_port_forwarding` `set`은
+  `external_port`를 보냅니다. 없는 port forwarding 규칙, keypair, L7 rule을 삭제하면
+  성공 보고가 아니라 오류입니다(openstacksdk 삭제는 `ignore_missing=False`가 아니면 404를
+  무시함). 새 테스트는 수정 전 코드에서 실패했습니다.
+- **OpenStack 2026.2 전체 live check (2026-11-29 UTC, full, 같은 커밋 전 작업 트리):**
+  Kolla-Ansible 23.0.0 all-in-one OpenStack 2026.2(Hibiscus, Ubuntu 24.04, KVM, compute
+  호스트 1대. compute microversion 최대 2.104, block storage 3.71, Octavia amphora
+  provider와 SINGLE topology), `admin` 프로젝트의 관리자 계정. 랩은 2025.1에서 막
+  업그레이드한 상태였습니다. 스크립트는 작업 트리의 MCP 서버를 FastMCP 클라이언트로
+  in-process 실행했고 `ALLOW_MODIFY_OPERATIONS=true`였으며, `ALLOW_CROSS_PROJECT_READ`는
+  이를 켜는 구간 외에는 false였습니다. openstacksdk 4.24.0으로 최종 상태를
+  폴링했습니다(상태당 900초, 로드밸런서 생성은 1,200초). 외부 네트워크가 작업 PC의 LAN과
+  같아 트래픽 점검은 Floating IP로 보낸 일반 HTTP와 HTTPS 요청으로 했습니다. Streamable
+  HTTP와 Docker 경로는 이번에 반복하지 않았습니다.
+  - 수정 전에 실행한 `scripts/live_tool_check.py`: 등록 도구 128개, 호출 도구 119개.
+    호출 257/260과 최종 상태 점검 63/63이 통과했습니다. 실패한 호출 3건은 도구 결함이
+    아닙니다. `get_secret_stores`(secret store가 하나라 Barbican이 문서에 적힌 404를
+    반환), `set_project` update(스크립트가 구현되지 않은 `tags`를 보냄), 없는 프로젝트
+    ID에 대한 `set_load_balancer_quota` reset(Octavia는 어떤 프로젝트 ID든 받아들이는데
+    스크립트는 오류를 기대함).
+  - 하니스가 닿지 않는 성공 경로를 위한 두 번째 스크립트, 수정 전 첫 실행: 호출 234/236,
+    최종 상태 점검 134/142. `set_*` 도구 34개의 조회 action 52개가
+    `READ_ACTION_USE_GET_TOOL`로 거부되는지, network agent 비활성화와 활성화, 네트워크,
+    port, Floating IP, 라우터의 Neutron QoS, 볼륨 attach와 detach, 전체·증분 백업, 복원,
+    스냅샷, 이미지 업로드, 볼륨 부팅, generic volume group, Barbican secret, container,
+    order, ACL, Heat nested stack과 업데이트, 스위치를 끄고 켠 cross-project 조회를
+    확인했습니다. 실패 중 2건은 도구 결함이었습니다(예전 외부 포트를 유지한 port
+    forwarding `set`, 없는 ID의 migration abort가 접수로 보고됨). 나머지는 스크립트(60초
+    archive만 있는 metric에 300초 알람 granularity, 볼륨 QoS 연결 조회, migration 기대값,
+    랩의 Heat 정책이 관리자에게 허용하는 `all_projects=true` `get_heat_stacks`)와 랩
+    (업그레이드된 Octavia CA 키가 passphrase와 맞지 않아 amphora가 인증서를 받지 못하고
+    로드밸런서가 `PENDING_CREATE`에 머묾. Octavia 인증서를 다시 만들고 Octavia를
+    reconfigure함) 때문이었습니다.
+  - 수정 뒤 targeted 재실행: 호출 139/146과 점검 91/98, 호출 57/58과 점검 43/43, 호출
+    85/85와 점검 56/56. 통과 항목: port forwarding `create`(8080 포트로 HTTP), 외부 포트
+    8000으로 바꾼 `set`(8000으로 HTTP, 8080은 응답 없음), `delete`와 두 번째 `delete`의
+    Neutron 404, `granularity=60`인 Aodh `cpu` `rate:mean` 알람이 `ok`로 평가됨, Cinder
+    QoS spec 연결과 해제, `get_server_migrations`가 resize를 ID와 함께 나열하고 `revert`와
+    `confirm`이 기대한 flavor로 ACTIVE에 도달하며, 없는 ID의 show, abort, force_complete가
+    서버, migration 순으로 Nova에 요청되어 오류를 반환함, keypair import, delete, 두 번째
+    delete의 404, 그리고 Octavia 전체 흐름: 로드밸런서, Octavia flavor와 availability
+    zone, HTTP와 `TERMINATED_HTTPS` 리스너(Barbican 자체 서명 PKCS12 secret, 인증서 CN
+    확인), pool, 멤버, 헬스 모니터, L7 policy와 rule, VIP Floating IP를 통한 round-robin
+    트래픽, quota set과 reset, amphora failover(56초)와 로드밸런서 failover(56초) 뒤
+    트래픽, amphora `configure`, 없는 L7 rule ID 삭제의 Octavia 404, 모든 객체 삭제.
+    첫 재실행의 실패 호출 7건과 실패 점검 7건(스크립트의 Octavia 구간을 끝낸 예외 1건
+    포함)은 스크립트 때문이었습니다. 스크립트가 로드밸런서는 ACTIVE로 둔 채 worker 작업이
+    계속 도는 amphora `configure` 바로 뒤에 amphora failover를 실행했고, 그 작업이 교체된
+    amphora를 약 16분 기다리는 동안 로드밸런서 failover가 스크립트 대기 시간을 넘긴 17분
+    뒤에 끝났으며, 이어진 삭제는 409로 거부되었습니다. `configure`를 두 failover 뒤로
+    옮기자 흐름이 통과했습니다. 두 번째 재실행의 실패 호출은 Barbican 구간을 건너뛴 실행의
+    TLS 리스너 삭제로, 리스너가 만들어지지 않은 상태였습니다.
+  - 남은 성공 경로: `get_secret_stores`는 점검 동안 Barbican의
+    `enable_multiple_secret_stores`를 켰을 때 store를 나열했고 설정은 원래대로
+    되돌렸습니다. `set_project`는 `tags` 없이 description을 바꿨고 재조회로 확인했습니다.
+  - 고유 도구: 128/128 호출. 127개가 성공 경로를 하나 이상 통과했고 `set_server_dump`는
+    문서에 적힌 미지원 결과를 반환했습니다. `set_server_migration`은 `confirm`과
+    `revert`가 통과했고, `migrate`, `evacuate`, `abort`, `force_complete`와
+    `migration_id`를 준 `get_server_migrations`는 두 번째 compute 호스트나 진행 중인 live
+    migration이 필요해 **Live unverified**로 남습니다. 이번 실행에서 2025.1과 2026.2
+    사이의 API 변경으로 깨진 도구는 없었습니다. 테스트 리소스는 모두 삭제되어 없음을
+    확인했고, network agent는 다시 활성화했으며 Barbican 설정은 복원했습니다. 이 full
+    run은 이 리비전에 등록된 모든 도구를 다룹니다.

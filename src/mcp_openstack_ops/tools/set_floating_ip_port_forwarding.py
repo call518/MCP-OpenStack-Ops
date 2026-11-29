@@ -51,12 +51,15 @@ async def set_floating_ip_port_forwarding(
             the floating IP must belong to the current project
         floating_ip_address: Floating IP address (alternative to floating_ip_id)
         port_forwarding_id: Port forwarding rule ID (for delete/set actions)
-        protocol: Protocol for port forwarding (tcp, udp, icmp) - default: tcp
-        external_port: External port number (for create action)
-        internal_port: Internal port number (for create action)
-        internal_ip_address: Internal IP address target (for create/set actions)
-        internal_port_id: Internal port ID target (optional)
-        description: Description for the port forwarding rule
+        protocol: Protocol for port forwarding (tcp, udp, icmp) - default: tcp;
+            create only, set keeps the rule's protocol
+        external_port: External port number (required for create; set
+            changes it when given)
+        internal_port: Internal port number (required for create; set
+            changes it when given)
+        internal_ip_address: Internal IP address target (create/set)
+        internal_port_id: Internal port ID target (create/set, optional)
+        description: Description for the port forwarding rule (create/set)
         
     Returns:
         Result of port forwarding management operation in JSON format.

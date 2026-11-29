@@ -753,3 +753,18 @@ def test_lb_set_tools_leave_omitted_values_unset(monkeypatch, tool_name, target,
     [kwargs] = calls
     for key in unset_keys:
         assert kwargs.get(key) in (None, ''), (key, kwargs)
+
+
+def test_l7_rule_delete_of_unknown_rule_is_an_error(conn):
+    from openstack.exceptions import NotFoundException
+    conn.load_balancer.find_l7_policy.return_value = L7Policy.existing(id='pol-1', name='redirect')
+    conn.load_balancer.delete_l7_rule.side_effect = NotFoundException('no rule')
+
+    result = l7_policies.set_load_balancer_l7_rule(
+        'delete', policy_name_or_id='redirect', rule_id='rule-x',
+    )
+
+    assert result['success'] is False
+    conn.load_balancer.delete_l7_rule.assert_called_once_with(
+        'rule-x', l7_policy='pol-1', ignore_missing=False,
+    )

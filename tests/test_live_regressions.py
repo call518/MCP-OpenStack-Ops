@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, create_autospec
 
 import pytest
+from openstack.exceptions import NotFoundException
 from openstack.compute.v2._proxy import Proxy as ComputeProxy
 from openstack.compute.v2.server import Server
 from openstack.compute.v2.hypervisor import Hypervisor
@@ -14,7 +15,7 @@ from openstack.orchestration.v1._proxy import Proxy as HeatProxy
 from openstack.orchestration.v1.stack import Stack
 
 from mcp_openstack_ops import connection, functions
-from mcp_openstack_ops.services import compute, monitoring, network, orchestration
+from mcp_openstack_ops.services import compute, identity, monitoring, network, orchestration
 import mcp_openstack_ops.mcp_main  # Register tools before importing tool modules.
 
 
@@ -458,3 +459,58 @@ def test_server_backup_does_not_mutate_metadata_input(conn):
     assert result['success']
     assert result['backup_id'] is None
     assert metadata == {'keep': 'value'}
+
+
+# Reproduced on OpenStack 2026.2: the SDK takes the migration first and the
+# server second, and its delete defaults to ignore_missing=True.
+@pytest.mark.parametrize('action, method, kwargs', [
+    ('show', 'get_server_migration', {'ignore_missing': False}),
+    ('abort', 'abort_server_migration', {'ignore_missing': False}),
+    ('force_complete', 'force_complete_server_migration', {}),
+])
+def test_server_migration_passes_migration_then_server(conn, action, method, kwargs):
+    result = compute.set_server_migration('vm', action, migration_id='42')
+    assert result['success'], result
+    getattr(conn.compute, method).assert_called_once_with('42', 'server-a', **kwargs)
+
+
+@pytest.mark.parametrize('action, method', [
+    ('show', 'get_server_migration'),
+    ('abort', 'abort_server_migration'),
+    ('force_complete', 'force_complete_server_migration'),
+])
+def test_server_migration_unknown_id_is_an_error(conn, action, method):
+    getattr(conn.compute, method).side_effect = NotFoundException('migration 42')
+    result = compute.set_server_migration('vm', action, migration_id='42')
+    assert result['success'] is False
+    assert 'migration 42' in result['message']
+
+
+def test_port_forwarding_set_sends_external_port(conn):
+    conn.network.ips.return_value = [SimpleNamespace(id='fip-a', project_id='project-a')]
+    conn.network.update_port_forwarding.return_value = SimpleNamespace(
+        id='rule-a', protocol='tcp', external_port=8000, internal_port=80,
+        internal_ip_address='10.0.0.5')
+    result = network.set_floating_ip_port_forwarding(
+        'set', floating_ip_id='fip-a', port_forwarding_id='rule-a', external_port=8000)
+    assert result['success'], result
+    conn.network.update_port_forwarding.assert_called_once_with(
+        'rule-a', floating_ip='fip-a', external_port=8000)
+
+
+def test_port_forwarding_delete_of_unknown_rule_is_an_error(conn):
+    conn.network.ips.return_value = [SimpleNamespace(id='fip-a', project_id='project-a')]
+    conn.network.delete_port_forwarding.side_effect = NotFoundException('no rule')
+    result = network.set_floating_ip_port_forwarding(
+        'delete', floating_ip_id='fip-a', port_forwarding_id='rule-x')
+    assert result['success'] is False
+    conn.network.delete_port_forwarding.assert_called_once_with(
+        'rule-x', floating_ip='fip-a', ignore_missing=False)
+
+
+def test_keypair_delete_of_unknown_keypair_is_an_error(conn, monkeypatch):
+    monkeypatch.setattr(identity, 'get_openstack_connection', lambda: conn)
+    conn.compute.delete_keypair.side_effect = NotFoundException('no keypair')
+    result = identity.set_keypair('missing-kp', 'delete')
+    assert result['success'] is False
+    conn.compute.delete_keypair.assert_called_once_with('missing-kp', ignore_missing=False)

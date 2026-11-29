@@ -1161,3 +1161,93 @@ an earlier full summary.
     metadata agent was enabled again and the Barbican configuration restored.
     This full run covers every tool registered at this revision; the
     2026-11-04 snapshot above remains the record for its own revision.
+- **Local unit tests after the Hibiscus live-check fixes (2026-11-29;
+  uncommitted working tree based on `318e7af`):** 896/896 (100%) with fastmcp
+  4.2.2 and the locked openstacksdk 4.24.0, run as `uv run pytest -q`; no
+  failures or skipped tests (886/886 before). Ten new cases cover the defects
+  found by the live check below: `set_server_migration` and
+  `get_server_migrations` pass the migration ID, then the server, to
+  openstacksdk for show, abort and force_complete (they were swapped), and an
+  unknown migration ID is an error for each; `set_floating_ip_port_forwarding`
+  `set` sends `external_port`; and deleting an unknown port forwarding rule,
+  keypair or L7 rule is an error instead of a reported success (openstacksdk
+  deletes ignore a 404 unless `ignore_missing=False`). The new tests failed on
+  the code before the fixes.
+- **Full live check on OpenStack 2026.2 (2026-11-29 UTC; full; same uncommitted
+  working tree):** Kolla-Ansible 23.0.0 all-in-one OpenStack 2026.2 (Hibiscus,
+  Ubuntu 24.04, KVM, one compute host; compute microversion up to 2.104, block
+  storage 3.71, Octavia amphora provider with SINGLE topology), administrator
+  account in the `admin` project. The lab had just been upgraded from 2025.1.
+  The scripts ran the MCP server in process through the FastMCP client from the
+  working tree with `ALLOW_MODIFY_OPERATIONS=true`; `ALLOW_CROSS_PROJECT_READ`
+  was false except in the sections that turn it on. openstacksdk 4.24.0
+  polled final states (900 s per state; 1,200 s for load balancer creation).
+  The external network shared the workstation's LAN, so traffic checks used
+  plain HTTP and HTTPS requests to floating IPs. The Streamable HTTP and
+  Docker paths were not repeated in this run.
+  - `scripts/live_tool_check.py`, run before the fixes: 128 tools registered,
+    119 called; 257/260 calls and 63/63 final-state checks passed. The 3 failed
+    calls were not tool defects: `get_secret_stores` (one secret store, so
+    Barbican answered with the documented 404), `set_project` update (the
+    script sent the unimplemented `tags`) and `set_load_balancer_quota` reset of
+    an unknown project ID (Octavia accepts any project ID; the script expected
+    an error).
+  - A second script for the success paths the harness does not reach, first
+    run before the fixes: 234/236 calls and 134/142 final-state checks. It
+    checked that the 52 read actions of the 34 `set_*` tools are refused with
+    `READ_ACTION_USE_GET_TOOL`; network agent disable and enable; Neutron QoS
+    on networks, ports, floating IPs and routers; volume attach and detach,
+    full and incremental backups, restore, snapshots, image upload and boot from
+    volume; generic volume groups; Barbican secrets, containers, orders and
+    ACLs; Heat nested stacks and updates; and cross-project reads with the
+    switch off and on. Two failures were tool defects (a port forwarding `set`
+    that kept the old external port, and a migration abort of an unknown ID
+    reported as accepted); the others came from the script (a 300 s alarm
+    granularity on a metric with only 60 s archives, a volume QoS association
+    read, a migration expectation, and `get_heat_stacks` with
+    `all_projects=true`, which the lab's Heat policy allows for
+    administrators) and from the lab (the upgraded Octavia CA key no longer
+    matched its passphrase, so amphorae could not get certificates and a load
+    balancer stayed `PENDING_CREATE`; the Octavia certificates were regenerated
+    and Octavia reconfigured).
+  - Targeted reruns after the fixes: 139/146 calls and 91/98 checks; 57/58
+    calls and 43/43 checks; 85/85 calls and 56/56 checks. Passed: port
+    forwarding `create` (HTTP through port 8080), `set` to external port 8000
+    (HTTP through 8000, none through 8080) and `delete`, with a second
+    `delete` returning Neutron's 404; an Aodh `cpu` `rate:mean` alarm with
+    `granularity=60` evaluated to `ok`; a Cinder QoS spec associated and
+    disassociated; a resize listed by `get_server_migrations` with its ID,
+    `revert` and `confirm` reaching ACTIVE on the expected flavor, and show,
+    abort and force_complete of unknown IDs sending the server, then the
+    migration, to Nova and returning its error; keypair import, delete and a
+    second delete returning 404; and a full Octavia flow: load balancer,
+    Octavia flavor and availability zone, HTTP and `TERMINATED_HTTPS`
+    listeners (a self-signed Barbican PKCS12 secret, certificate CN checked),
+    pool, members, health monitor, L7 policy and rule, round-robin traffic
+    through the VIP floating IP, quota set and reset, amphora failover (56 s)
+    and load balancer failover (56 s) with traffic afterwards, amphora
+    `configure`, an unknown L7 rule ID deleted with Octavia's 404, and deletion
+    of every object. The 7 failed calls and 7 failed checks in the first rerun
+    (one is the exception that ended the script's Octavia section) came from
+    the script: it ran amphora `configure`, which leaves the load balancer
+    ACTIVE while its worker job still runs, right before an amphora failover;
+    the job then waited about 16 minutes for the replaced amphora, the load
+    balancer failover finished after 17 minutes, past the script's wait, and
+    the following deletes were refused with 409. With `configure` moved after
+    both failovers the flow passed. The failed call in the second rerun was a
+    TLS listener delete in a run that skipped the Barbican section, so the
+    listener had not been created.
+  - Remaining success paths: `get_secret_stores` listed the store while
+    Barbican's `enable_multiple_secret_stores` was turned on for the check and
+    then restored; `set_project` updated a description, read back, without
+    `tags`.
+  - Unique tools: 128/128 called; 127 passed at least one success path and
+    `set_server_dump` returned its documented unsupported result.
+    `set_server_migration` passed `confirm` and `revert`; `migrate`,
+    `evacuate`, `abort` and `force_complete`, and `get_server_migrations` with
+    `migration_id`, stay **Live unverified** because they need a second compute
+    host or an in-progress live migration. No API change between 2025.1 and
+    2026.2 broke a tool in this run. All test resources were deleted and
+    confirmed absent; the network agents were enabled again and the Barbican
+    configuration restored. This full run covers every tool registered at this
+    revision.

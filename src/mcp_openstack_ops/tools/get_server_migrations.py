@@ -21,7 +21,9 @@ async def get_server_migrations(
             from Nova's os-migrations API, which cloud policy usually restricts
             to administrators.
         migration_id: Optional migration ID; requires instance_name. When
-            provided, show that migration.
+            provided, show that migration. Nova shows only an in-progress live
+            migration this way; a finished one, or a cold migration or resize,
+            is not found (list without instance_name to see those).
         all_projects: Only without instance_name. If True, list the
             migrations of every server in the cloud (like 'openstack server
             migration list' as an administrator). Requires

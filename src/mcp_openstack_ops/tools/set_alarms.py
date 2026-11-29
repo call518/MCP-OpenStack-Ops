@@ -43,7 +43,10 @@ async def set_alarms(
             With cpu and rate:mean, threshold is CPU nanoseconds per
             granularity window: percent / 100 * granularity * 1e9 * vCPUs
             (80% of 1 vCPU over 300 s = 2.4e11)
-        granularity: Evaluation window in seconds (default 300)
+        granularity: Evaluation window in seconds (default 300). It must be a
+            granularity of the metric's archive policy (check with
+            get_gnocchi_service_info sections="archive_policies"); otherwise
+            Aodh finds no measures and the alarm stays "insufficient data"
         evaluation_periods: Number of windows (default 1)
         alarm_actions: Notification URLs; empty means no notification actions
 

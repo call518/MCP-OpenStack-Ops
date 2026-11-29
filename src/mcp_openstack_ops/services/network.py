@@ -989,7 +989,7 @@ def set_floating_ip_port_forwarding(action: str, **kwargs) -> Dict[str, Any]:
 
             try:
                 conn.network.delete_port_forwarding(
-                    port_forwarding_id, floating_ip=fip.id
+                    port_forwarding_id, floating_ip=fip.id, ignore_missing=False
                 )
                 return {
                     'success': True,
@@ -1037,6 +1037,8 @@ def set_floating_ip_port_forwarding(action: str, **kwargs) -> Dict[str, Any]:
                 update_params['description'] = kwargs['description']
             if kwargs.get('internal_ip_address'):
                 update_params['internal_ip_address'] = kwargs['internal_ip_address']
+            if kwargs.get('external_port'):
+                update_params['external_port'] = kwargs['external_port']
             if kwargs.get('internal_port'):
                 update_params['internal_port'] = kwargs['internal_port']
             if kwargs.get('internal_port_id'):

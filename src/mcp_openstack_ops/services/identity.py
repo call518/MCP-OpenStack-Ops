@@ -336,7 +336,7 @@ def set_keypair(keypair_name: str, action: str, **kwargs) -> Dict[str, Any]:
             
         elif action.lower() == 'delete':
             try:
-                conn.compute.delete_keypair(keypair_name)
+                conn.compute.delete_keypair(keypair_name, ignore_missing=False)
                 return {
                     'success': True,
                     'message': f'Keypair "{keypair_name}" deleted successfully'

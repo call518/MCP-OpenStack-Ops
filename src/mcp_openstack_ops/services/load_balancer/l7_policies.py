@@ -301,7 +301,8 @@ def set_load_balancer_l7_rule(action: str, **kwargs) -> Dict[str, Any]:
                     'message': f'L7 policy not found: {policy_name_or_id}'
                 }
             
-            conn.load_balancer.delete_l7_rule(rule_id, l7_policy=policy.id)
+            conn.load_balancer.delete_l7_rule(rule_id, l7_policy=policy.id,
+                                              ignore_missing=False)
             return {
                 'success': True,
                 'message': 'L7 rule deletion accepted'

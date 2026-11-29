@@ -2413,7 +2413,8 @@ def set_server_migration(instance_name: str, action: str, **kwargs) -> Dict[str,
                 }
             
             try:
-                migration = conn.compute.get_server_migration(server.id, migration_id)
+                migration = conn.compute.get_server_migration(
+                    migration_id, server.id, ignore_missing=False)
                 return {
                     'success': True,
                     'migration': {
@@ -2443,7 +2444,10 @@ def set_server_migration(instance_name: str, action: str, **kwargs) -> Dict[str,
                 }
             
             try:
-                conn.compute.abort_server_migration(server.id, migration_id)
+                # ignore_missing=False: the SDK default turns a 404 into a
+                # silent success.
+                conn.compute.abort_server_migration(
+                    migration_id, server.id, ignore_missing=False)
                 return {
                     'success': True,
                     'message': f'Migration "{migration_id}" abort initiated for server "{instance_name}"'
@@ -2463,7 +2467,7 @@ def set_server_migration(instance_name: str, action: str, **kwargs) -> Dict[str,
                 }
             
             try:
-                conn.compute.force_complete_server_migration(server.id, migration_id)
+                conn.compute.force_complete_server_migration(migration_id, server.id)
                 return {
                     'success': True,
                     'message': f'Migration "{migration_id}" force completion initiated for server "{instance_name}"'
