@@ -1075,3 +1075,42 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   `test_project_isolation.py`는 매번 1/1 통과. 새 테스트 2건은 `ba80ee6`에서
   실패했습니다. ruff는 경우마다 판단이 필요한 지적 59건을 보고합니다. 이 변경 뒤 live
   check는 실행하지 않았습니다.
+- **선택 도구 파라미터에 null 허용 뒤 로컬 단위 테스트 (2026-11-30, `fbb5355` 기반의 커밋
+  전 작업 트리):** `uv run --locked --extra dev python -m pytest -q tests`로 908/908
+  (100%), 실패와 skip 없음(이전 897/897). `test_project_isolation.py`는 1/1.
+  `set_quota`(12개), `set_project`(`enable`, `disable`), `set_server_properties`
+  (`metadata`, `properties`), `set_server_backup`(`metadata`)의 파라미터 17개가 이제
+  `X | None` 타입과 `null` 기본값을 가져, 명시적 `null`도 생략한 값처럼 받아들입니다.
+  이전에는 FastMCP 입력 검증이 거부했습니다. 두 `metadata`와 `properties`의 기본값은 더
+  이상 공유되는 `{}`나 `[]`가 아닙니다. schema 비교에서 이 파라미터들 외에는 바뀐 것이
+  없었고, 읽기 전용 도구 72개의 schema는 그대로입니다. 새 테스트 11건 중 9건은
+  `fbb5355`에서 실패했고, 그곳에서도 통과하는 2건은 이 파라미터 없이 도구를 호출합니다.
+  ruff 지적은 0건입니다.
+- **null 허용 파라미터 targeted check (2026-11-30 UTC, partial, 같은 작업 트리):**
+  Kolla-Ansible 23.0.0 all-in-one OpenStack 2026.2, 관리자 계정, FastMCP in-memory
+  클라이언트로 호출(JSON 인자와 원격 클라이언트와 같은 입력 검증)하고 매번 openstacksdk로
+  재조회했습니다. 두 번 실행해 매번 점검 25/25가 통과했습니다. 테스트 프로젝트에서 다른
+  필드를 `null`로 보낸 `cores=3`의 `set_quota`는 `cores`만 바꾸고 Cinder나 Neutron에는
+  요청을 보내지 않았고, 생략한 필드는 그대로였으며, `null` 필드를 섞은 한 번의 호출로 Nova,
+  Cinder, Neutron 한도가 바뀌었고, `null` 필드만 있는 호출은 변경 없이 거부됐으며,
+  `cores="many"`는 여전히 거부됐고, `delete`는 기본값을 되돌렸습니다. `set_project`는
+  `enable`과 `disable`이 `null`일 때 설명을 바꿨고, 프로젝트를 비활성화했다가 다시
+  활성화했으며, `enable=null`은 비활성 프로젝트를 그대로 두었습니다. boolean이 아닌
+  `enable`은 거부됐습니다. 임시 CirrOS 서버에서 `set_server_properties`는 다른 파라미터를
+  `null`로 보내거나 생략한 채 metadata를 설정·해제하고 description을 설정했으며, 바꿀 것이
+  없는 호출은 거부했습니다. `metadata`를 `null`로 보낸 경우와 생략한 경우의
+  `set_server_backup`은 각각 active 백업 이미지를 만들었고, `rotation=2`로 둘 다
+  남았습니다. 테스트 리소스는 모두 삭제했습니다.
+- **ruff 변경 뒤 전체 live 재실행 (2026-11-30 UTC, full, 커밋 `8790245`부터 `fbb5355`까지를
+  포함하는 같은 작업 트리):** 같은 랩과 in-process 클라이언트, `ALLOW_MODIFY_OPERATIONS=true`,
+  openstacksdk 4.24.0, 상태당 900초. `scripts/live_tool_check.py`: 등록 도구 128개, 호출
+  도구 119개, 호출 257/260과 최종 상태 점검 63/63. 실패한 호출 3건은 2026-11-29 실행과
+  같은 스크립트 쪽 사례입니다(secret store가 하나인 `get_secret_stores`, 구현되지 않은
+  `tags`를 보낸 `set_project`, 없는 프로젝트 ID에 대한 `set_load_balancer_quota` reset).
+  성공 경로용 보조 스크립트(TLS, failover, 트래픽을 포함한 Octavia, Cinder 백업과 복원,
+  Neutron QoS, port forwarding, Aodh, Heat, cross-project 조회 등 모든 구간)는 호출
+  292/292와 점검 192/192가 통과했습니다. 고유 도구: 128/128 호출. 125개가 이 두 실행에서
+  성공 경로를 통과했고, `set_project` update는 위 targeted check에서 통과했으며,
+  `get_secret_stores`는 Barbican 다중 secret store가 필요하고(2026-11-29에 이를 켜서
+  통과), `set_server_dump`는 문서에 적힌 미지원 결과를 반환했습니다. 테스트 리소스는 모두
+  삭제되어 없음을 확인했습니다.

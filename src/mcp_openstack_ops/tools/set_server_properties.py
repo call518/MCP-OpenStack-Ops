@@ -17,8 +17,8 @@ async def set_server_properties(
     action: str,
     name: str = "",
     description: str = "",
-    metadata: dict = {},
-    properties: list = []
+    metadata: dict | None = None,
+    properties: list | None = None
 ) -> str:
     """
     Manage server properties and metadata (set/unset).
@@ -47,6 +47,10 @@ async def set_server_properties(
     Returns:
         JSON string containing operation results
     """
+    if properties is None:
+        properties = []
+    if metadata is None:
+        metadata = {}
     try:
         logger.info(f"Managing server properties: {instance_name}, action: {action}")
         

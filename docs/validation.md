@@ -1269,3 +1269,50 @@ an earlier full summary.
   passed 1/1 each time. The two new cases failed against `ba80ee6`. ruff
   reports 59 remaining findings that need a decision per case. No live check
   was run after these changes.
+- **Local unit tests after allowing null in optional tool parameters
+  (2026-11-30; uncommitted working tree based on `fbb5355`):** 908/908 (100%)
+  with `uv run --locked --extra dev python -m pytest -q tests`, no failures or
+  skipped tests (897/897 before); `test_project_isolation.py` 1/1. Seventeen
+  parameters of `set_quota` (12), `set_project` (`enable`, `disable`),
+  `set_server_properties` (`metadata`, `properties`) and `set_server_backup`
+  (`metadata`) now have the type `X | None` with a `null` default, so an
+  explicit `null` is accepted like an omitted value; before, FastMCP's input
+  validation rejected it. The two `metadata` and the `properties` defaults are
+  no longer a shared `{}` or `[]`. A schema comparison showed changes only in
+  these parameters; the 72 read-only tool schemas are unchanged. Nine of the
+  eleven new cases failed against `fbb5355`; the two that pass there call the
+  tools without these parameters. ruff reports no findings.
+- **Targeted check of the null-accepting parameters (2026-11-30 UTC; partial;
+  same working tree):** Kolla-Ansible 23.0.0 all-in-one OpenStack 2026.2,
+  administrator account, calls through FastMCP's in-memory client (JSON
+  arguments and the same input validation as a remote client), each read back
+  with openstacksdk; run twice, 25/25 checks each time. On a test project,
+  `set_quota` with `cores=3` and other fields `null` changed only `cores` and
+  sent no Cinder or Neutron request; omitted fields stayed unchanged; Nova,
+  Cinder and Neutron limits changed in one call with `null` fields mixed in; a
+  call with only `null` fields was refused without changes; `cores="many"` was
+  still rejected; `delete` restored the defaults. `set_project` updated the
+  description with `enable` and `disable` `null`, disabled and re-enabled the
+  project, and `enable=null` left a disabled project disabled; a non-boolean
+  `enable` was rejected. On a temporary CirrOS server, `set_server_properties`
+  set and unset metadata and set the description with the other parameter
+  `null` or omitted, and refused a call with nothing to change;
+  `set_server_backup` with `metadata` `null` and omitted each produced an
+  active backup image, both kept with `rotation=2`. All test resources were
+  deleted.
+- **Full live rerun after the ruff changes (2026-11-30 UTC; full; same working
+  tree, which includes commits `8790245` to `fbb5355`):** same lab and
+  in-process client, `ALLOW_MODIFY_OPERATIONS=true`, openstacksdk 4.24.0,
+  900 s per state. `scripts/live_tool_check.py`: 128 tools registered, 119
+  called, 257/260 calls and 63/63 final-state checks; the 3 failed calls are
+  the same script-side cases as in the 2026-11-29 run (`get_secret_stores`
+  with one secret store, `set_project` with the unimplemented `tags`, and
+  `set_load_balancer_quota` reset of an unknown project ID). The supplementary
+  script for success paths (all sections, including Octavia with TLS, failover
+  and traffic, Cinder backups and restore, Neutron QoS, port forwarding,
+  Aodh, Heat and cross-project reads) passed 292/292 calls and 192/192 checks.
+  Unique tools: 128/128 called; 125 passed a success path in these two runs,
+  `set_project` update passed in the targeted check above, `get_secret_stores`
+  needs Barbican multiple secret stores (it passed on 2026-11-29 with them
+  enabled), and `set_server_dump` returned its documented unsupported result.
+  All test resources were deleted and confirmed absent.

@@ -350,8 +350,8 @@ VS Code 확장으로 쓰는 Claude Code는 둘 다 지원하며, 다중 사용�
 | `openstack server remove security group` | `set_server_security_group` (action="remove") | ✅ | 보안 그룹 제거 |
 | `openstack server add volume` | `set_server_volume` (action="attach") | ✅ | member 계정의 attach가 set_server_volume으로 in-use에 도달. 게스트 I/O는 테스트하지 않음. multiattach 사전 검사는 SDK의 `is_multiattach` 필드를 읽음. 2026-11-10 targeted check (관리자): in-use에 도달 |
 | `openstack server remove volume` | `set_server_volume` (action="detach") | ✅ | member 계정의 detach가 set_server_volume으로 available에 도달. 2026-11-10 targeted check (관리자): available에 도달 |
-| `openstack server set` | `set_server_properties` (action="set") | ✅ | 서버 속성 설정 |
-| `openstack server unset` | `set_server_properties` (action="unset") | ✅ | 서버 속성 해제 |
+| `openstack server set` | `set_server_properties` (action="set") | ✅ | 서버 속성 설정. `metadata`와 `properties`는 `null`을 생략과 같이 받음(2026-11-30부터. 이전에는 명시적 `null`이 입력 검증에서 실패). 2026-11-30 UTC 확인(Kolla 2026.2 랩, MCP 클라이언트 경유): 다른 파라미터를 `null`로 보내거나 생략한 채 metadata와 description이 설정됐고, 바꿀 것이 없는 호출은 거부됨 |
+| `openstack server unset` | `set_server_properties` (action="unset") | ✅ | 서버 속성 해제. 2026-11-30 UTC 확인(Kolla 2026.2 랩, MCP 클라이언트 경유): `metadata`를 `null`로 보낸 채 metadata 키 하나가 지워지고 다른 키는 유지됨 |
 | `openstack server dump create` | `set_server_dump` | ❌ Not implemented | Nova의 trigger-crash-dump 동작(microversion 2.17, openstacksdk `trigger_server_crash_dump`)을 노출하지 않음. 지원하지 않음을 명시적으로 반환하며 dump는 만들지 않음 |
 | `openstack server event list` | `get_server_events` | ✅ | 서버 이름이나 UUID를 `server_id`가 아닌 `instance_name`으로 전달. action 목록에는 완료 시각이 없으므로, `include_event_details=true`로 action별 이벤트 결과를 가져와 마지막 완료 시각을 계산. 상세 조회는 최대 10개 action. 이벤트 노출 범위는 Nova 정책을 따름 |
 | `openstack server group list` | `get_server_groups` | ✅ | 서버 그룹 목록. `member_ids`를 읽고, compute microversion 2.64부터는 `policies` 대신 `policy`를 읽음. 목록 조회 실패를 빈 목록 대신 오류로 보고. 2026-11-10 targeted check: policy와 함께 나열됨 |
@@ -476,7 +476,7 @@ Cinder가 없는 OpenStack 2026.1에서 live로 확인했습니다([검증](docs
 | `openstack user create/delete` | `set_users` | ✅ | 비밀번호는 서버 환경 변수에서 읽음. 역할은 부여하지 않음 |
 | `openstack project list` | `get_project_details` (`all_projects=true`) | ✅ | `all_projects`가 없으면 현재 프로젝트와 그 리소스 수만 반환. `all_projects=true`이고 `ALLOW_CROSS_PROJECT_READ=true`이면 Keystone 정책이 허용하는 모든 프로젝트의 요약 반환. 2026-11-13 targeted check: 관리자는 세 프로젝트를 나열했고, `member`는 Keystone 정책 거부 실패를 받음 |
 | `openstack project show` | `get_project_details` (name param) | ✅ | `all_projects`가 없으면 현재 프로젝트만. `all_projects=true`이고 이름이나 ID가 한 프로젝트와 일치하면 다른 프로젝트를 포함해 그 프로젝트의 상세와 리소스 수 반환. 2026-11-13 targeted check: 관리자가 본 다른 두 프로젝트의 수가 API로 직접 센 값과 일치했고, `member`는 Keystone 정책 거부 실패를 받음 |
-| `openstack project create/delete` | `set_project` | ✅ | 프로젝트 관리 |
+| `openstack project create/delete` | `set_project` | ✅ | 프로젝트 관리. `update`는 설명을 바꾸고, `enable`이나 `disable`이 있으면 활성 상태를 바꿈. `enable`과 `disable`은 `null`을 생략과 같이 받음(2026-11-30부터). 2026-11-30 UTC 확인(Kolla 2026.2 랩, MCP 클라이언트 경유): 프로젝트를 생성, 수정, 비활성화, 재활성화했고, `enable` `null`은 비활성 프로젝트를 그대로 두었으며, 프로젝트를 삭제함 |
 | `openstack project create --parent`, `openstack project set --tag` | — | ❌ Not implemented | `set_project`는 `parent`와 `tags`를 API 호출 전에 거부(이전에는 무시한 채 action을 실행) |
 | `openstack role list` | `get_roles` | ✅ | Keystone 역할 목록. 정책을 따름. 2026-11-24에 `set_roles` (action="list")에서 옮겨졌고 변경 도구 없이도 등록됨. 역할 할당은 `get_role_assignments`로 나열. 2026-11-24 UTC live check(Kolla 2025.1 랩, 관리자, 재기동한 Streamable HTTP 서버): 나열됨 |
 | `openstack role assignment list` | `get_role_assignments` | ✅ | 조회에 실패하면 가짜 할당 대신 오류를 반환. 2026-11-10 targeted check: 관리자로 나열됨. 이전 회차에서는 reader 역할이 Keystone 정책에 의해 거부됨 |
@@ -676,7 +676,7 @@ payload를 받거나 반환하지 않습니다. 사용자 인증서와 키는 MC
 | OpenStack CLI 명령 | MCP 도구 | Status | 비고 |
 |---------------------|---------|------|------|
 | `openstack quota show` | `get_quota` | ✅ | Quota 조회. 네트워크 floating IP quota는 SDK의 `floating_ips` 필드를 읽음(이전에는 항상 -1). 2026-11-10 targeted check: Neutron quota와 일치. 컴퓨트 사용량은 각 서버에 포함된 flavor(Nova 2.47 이상에서는 flavor `id`에 이름이 들어감)에서 vCPU와 RAM을 합산하며, flavor 크기를 알 수 없으면 `unsized_instances`와 함께 null을 보고함. 이전에는 조회가 모두 조용히 실패해 사용량이 0이었음. 2026-11-16 targeted check: `m1.small` 서버 2대가 vCPU 2, 4096 MB로 보고됨(이전에는 0과 0). 서비스마다 `usage_percent`도 보고하며, 한도가 무제한이거나 0이거나 없을 때와 사용량을 모를 때는 null. 백업이나 보안 그룹 규칙 개수 조회에 실패하면 0 대신 오류와 함께 null(2026-11-17, 단위 테스트만 거침) |
-| `openstack quota set` | `set_quota` (action="set") | ✅ | 입력한 필드를 Nova/Neutron/Cinder로 나눠 보냄. 일부 실패는 보고됨 |
+| `openstack quota set` | `set_quota` (action="set") | ✅ | 입력한 필드를 Nova/Neutron/Cinder로 나눠 보냄. 일부 실패는 보고됨. `null`로 보낸 필드는 생략한 필드처럼 건너뜀(2026-11-30부터. 이전에는 명시적 `null`이 입력 검증에서 실패). 2026-11-30 UTC 확인(Kolla 2026.2 랩, MCP 클라이언트 경유): 테스트 프로젝트에서 값이 있는 필드만 바뀌었고, 필드가 모두 `null`인 서비스에는 요청이 가지 않았으며, `null`만 있는 호출은 거부되고, 정수가 아닌 값은 여전히 거부됨 |
 | `openstack quota delete` | `set_quota` (action="delete") | ✅ | 세 서비스의 quota를 모두 기본값으로 되돌림. 변경 도구가 필요 |
 | `openstack usage show` | `get_usage_statistics` | ✅ | 현재 프로젝트의 Nova simple tenant usage. 금액 청구가 아님 |
 | `openstack limits show` | `get_quota` (includes limits) | ✅ | 한도 조회 |

@@ -95,7 +95,7 @@ def _pool_relations(pool) -> dict[str, Any]:
     }
 
 
-def get_load_balancer_pools(listener_name_or_id: str = None) -> dict[str, Any]:
+def get_load_balancer_pools(listener_name_or_id: str | None = None) -> dict[str, Any]:
     """
     Get load balancer pools, optionally filtered by listener.
     

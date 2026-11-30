@@ -16,18 +16,18 @@ READ_ACTIONS = {'list': 'get_quota'}
 async def set_quota(
     project_name: str, 
     action: str, 
-    cores: int = None,
-    instances: int = None,
-    ram: int = None,
-    volumes: int = None,
-    snapshots: int = None,
-    gigabytes: int = None,
-    networks: int = None,
-    ports: int = None,
-    routers: int = None,
-    floating_ips: int = None,
-    security_groups: int = None,
-    security_group_rules: int = None
+    cores: int | None = None,
+    instances: int | None = None,
+    ram: int | None = None,
+    volumes: int | None = None,
+    snapshots: int | None = None,
+    gigabytes: int | None = None,
+    networks: int | None = None,
+    ports: int | None = None,
+    routers: int | None = None,
+    floating_ips: int | None = None,
+    security_groups: int | None = None,
+    security_group_rules: int | None = None
 ) -> str:
     """
     Manage project quotas (set, delete). To read quotas, use get_quota.

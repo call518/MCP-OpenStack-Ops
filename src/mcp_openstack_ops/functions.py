@@ -444,8 +444,8 @@ from .services.gnocchi import (
 
 
 def get_compute_agents(
-    agent_id: str = None,
-    host: str = None
+    agent_id: str | None = None,
+    host: str | None = None
 ) -> dict[str, Any]:
     """
     List Nova compute services with hypervisors, or show one compute service.

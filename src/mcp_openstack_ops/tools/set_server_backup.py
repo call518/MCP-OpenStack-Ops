@@ -17,7 +17,7 @@ async def set_server_backup(
     backup_name: str,
     backup_type: str = "daily",
     rotation: int = 1,
-    metadata: dict = {}
+    metadata: dict | None = None
 ) -> str:
     """
     Create a backup image of a server.
@@ -44,6 +44,8 @@ async def set_server_backup(
     Returns:
         JSON string containing backup operation results
     """
+    if metadata is None:
+        metadata = {}
     try:
         logger.info(f"Creating server backup: {instance_name} -> {backup_name}")
         

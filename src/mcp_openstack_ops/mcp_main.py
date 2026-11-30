@@ -13,7 +13,7 @@ from . import settings, user_connection
 # Add the current directory to sys.path for imports
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-def handle_operation_result(result: dict[str, Any], operation_name: str, details: dict[str, str] = None) -> str:
+def handle_operation_result(result: dict[str, Any], operation_name: str, details: dict[str, str] | None = None) -> str:
     """
     Handle operation results consistently across all MCP tools.
     

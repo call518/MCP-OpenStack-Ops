@@ -16,8 +16,8 @@ async def set_project(
     project_name: str, 
     action: str, 
     description: str = "",
-    enable: bool = None,
-    disable: bool = None,
+    enable: bool | None = None,
+    disable: bool | None = None,
     domain: str = "",
     parent: str = "",
     tags: str = ""
