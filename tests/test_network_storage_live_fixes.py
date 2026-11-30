@@ -78,7 +78,7 @@ def _floating_ip(**attrs):
 @pytest.mark.asyncio
 async def test_floating_ip_create_forwards_description(conn, monkeypatch):
     module, handler = _tool('set_floating_ip')
-    monkeypatch.setattr(module, 'handle_operation_result', lambda result, *a: result)
+    monkeypatch.setattr(module, 'handle_operation_result', lambda result, *a, **kw: result)
     conn.network.networks.return_value = [_external_network()]
     conn.network.create_ip.return_value = _floating_ip(description='x')
 
@@ -94,7 +94,7 @@ async def test_floating_ip_create_forwards_description(conn, monkeypatch):
 @pytest.mark.asyncio
 async def test_floating_ip_set_show_delete_by_address(conn, monkeypatch):
     module, handler = _tool('set_floating_ip')
-    monkeypatch.setattr(module, 'handle_operation_result', lambda result, *a: result)
+    monkeypatch.setattr(module, 'handle_operation_result', lambda result, *a, **kw: result)
     fip = _floating_ip(description='old')
     conn.network.ips.return_value = [fip]
     conn.network.update_ip.return_value = _floating_ip(description='new')

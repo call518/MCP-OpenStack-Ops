@@ -42,7 +42,10 @@ async def set_server_backup(
         metadata: Reserved; Nova's backup action does not accept custom metadata
         
     Returns:
-        JSON string containing backup operation results
+        JSON string with backup_id (the image ID, or null with a note when
+        the installed openstacksdk does not return it) and backup_status.
+        Nova creates the image asynchronously; it is ready when its status
+        is active.
     """
     if metadata is None:
         metadata = {}
@@ -62,6 +65,7 @@ async def set_server_backup(
             result,
             "Server Backup Creation",
             {
+                "Action": "create",
                 "Instance": instance_name,
                 "Backup Name": backup_name,
                 "Backup Type": backup_type or "Not specified",

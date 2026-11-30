@@ -2650,21 +2650,27 @@ def create_server_backup(instance_name: str, backup_name: str, **kwargs) -> dict
         backup_type = kwargs.get('backup_type', 'daily')
         rotation = kwargs.get('rotation', 1)
         
-        conn.compute.backup_server(
+        image = conn.compute.backup_server(
             server,
             name=backup_name,
             backup_type=backup_type,
             rotation=rotation
         )
-        
-        return {
+        # openstacksdk 4.22.0 and later return the new image (Nova gives its
+        # ID); earlier releases return None.
+        backup_id = getattr(image, 'id', None)
+        result = {
             'success': True,
             'message': f'Backup "{backup_name}" creation started for server "{instance_name}"',
-            # Nova's backup action returns no image ID; inspect Glance by name.
-            'backup_id': None,
+            'backup_id': backup_id,
+            'backup_status': getattr(image, 'status', None),
             'backup_type': backup_type,
             'rotation': rotation
         }
+        if backup_id is None:
+            result['note'] = ('openstacksdk did not return the image ID; '
+                              'find the backup image by name')
+        return result
         
     except Exception as e:
         logger.error(f"Failed to create server backup: {e}")

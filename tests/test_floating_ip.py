@@ -32,7 +32,7 @@ def test_allocate_floating_ip(
     monkeypatch.setattr(
         connection, "get_openstack_connection", lambda: SimpleNamespace(network=network)
     )
-    monkeypatch.setattr(tool, "handle_operation_result", lambda result, *args: result)
+    monkeypatch.setattr(tool, "handle_operation_result", lambda result, *args, **kwargs: result)
     handler = getattr(tool.set_floating_ip, "fn", tool.set_floating_ip)
 
     result = asyncio.run(handler(action=action, floating_network_id=network_id))
@@ -66,7 +66,7 @@ async def test_multi_user_allocation_uses_callers_connection(monkeypatch, action
             conn, name, f"project-{name}", (name, "test-secret")
         )
     monkeypatch.setattr(users, "authenticate", lambda key, secret: identities[key])
-    monkeypatch.setattr(tool, "handle_operation_result", lambda result, *args: result)
+    monkeypatch.setattr(tool, "handle_operation_result", lambda result, *args, **kwargs: result)
     handler = getattr(tool.set_floating_ip, "fn", tool.set_floating_ip)
 
     async def app(scope, receive, send):

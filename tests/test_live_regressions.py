@@ -460,11 +460,34 @@ def test_quota_network_accepts_public_and_legacy_names(conn, key):
 
 
 def test_server_backup_does_not_mutate_metadata_input(conn):
+    conn.compute.backup_server.return_value = None
     metadata = {'keep': 'value'}
     result = compute.create_server_backup('vm', 'backup-a', metadata=metadata)
     assert result['success']
-    assert result['backup_id'] is None
     assert metadata == {'keep': 'value'}
+
+
+def test_server_backup_reports_the_image_id(conn):
+    # openstacksdk 4.22.0 and later return the image Nova creates.
+    conn.compute.backup_server.return_value = SimpleNamespace(
+        id='image-1', status='queued')
+
+    result = compute.create_server_backup('vm', 'backup-a', rotation=2)
+
+    assert result['backup_id'] == 'image-1'
+    assert result['backup_status'] == 'queued'
+    assert 'note' not in result
+
+
+def test_server_backup_without_an_image_id_says_so(conn):
+    # openstacksdk 4.9.0 and earlier return None.
+    conn.compute.backup_server.return_value = None
+
+    result = compute.create_server_backup('vm', 'backup-a')
+
+    assert result['success'] is True
+    assert result['backup_id'] is None
+    assert 'by name' in result['note']
 
 
 # Reproduced on OpenStack 2026.2: the SDK takes the migration first and the

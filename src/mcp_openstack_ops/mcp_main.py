@@ -13,14 +13,102 @@ from . import settings, user_connection
 # Add the current directory to sys.path for imports
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-def handle_operation_result(result: dict[str, Any], operation_name: str, details: dict[str, str] | None = None) -> str:
+# Which actions OpenStack only accepts and finishes later, per operation name
+# passed to handle_operation_result. An action is asynchronous when the state
+# the API reports reaches its final value after the call returns. Every
+# operation name a tool passes must be listed here (tests check this).
+ASYNC_OPERATIONS: dict[str, dict[str, Any]] = {
+    "Instance Management": {
+        "async_actions": {"start", "stop", "restart", "reboot", "create", "delete",
+                          "resize", "confirm_resize", "revert_resize", "rebuild",
+                          "pause", "unpause", "suspend", "resume", "shelve",
+                          "unshelve", "rescue", "unrescue", "snapshot"},
+        "timing": "30-60 seconds",
+        "verify_cmd": "Show instance status for {resource}",
+    },
+    "Server Backup Creation": {
+        "async_actions": {"create"},
+        "timing": "1-5 minutes",
+        "verify_cmd": "Show the backup image by name with get_image_detail_list",
+    },
+    "Server Volume Management": {
+        "async_actions": {"attach", "detach"},
+        "timing": "10-60 seconds",
+        "verify_cmd": "Show the volumes of {resource} with get_server_volumes",
+    },
+    "Server Network Management": {
+        "async_actions": {"add_network", "remove_network", "add_port", "remove_port"},
+        "timing": "10-30 seconds",
+        "verify_cmd": "Show instance details for {resource}",
+    },
+    "Server Fixed IP Management": {
+        "async_actions": {"add", "remove"},
+        "timing": "10-30 seconds",
+        "verify_cmd": "Show instance details for {resource}",
+    },
+    "Server Floating IP Management": {
+        "async_actions": {"add", "remove"},
+        "timing": "5-30 seconds",
+        "verify_cmd": "Show the floating IP's status with get_floating_ips",
+    },
+    "Floating IP Management": {
+        # Association changes the status from DOWN to ACTIVE later; the tool
+        # decides per call, because create and set may also set a port.
+        "async_actions": {"associate", "disassociate"},
+        "timing": "5-30 seconds",
+        "verify_cmd": "Show the floating IP's status with get_floating_ips",
+    },
+    "Server Migration Management": {
+        "async_actions": {"migrate", "evacuate", "confirm", "revert", "abort",
+                          "force_complete"},
+        "timing": "minutes",
+        "verify_cmd": "Show instance status for {resource} and get_server_migrations",
+    },
+    "Volume Management": {
+        "async_actions": {"create", "delete", "extend", "attach", "detach",
+                          "snapshot", "upload_to_image"},
+        "timing": "10-30 seconds; upload_to_image can take minutes",
+        "verify_cmd": "List all volumes",
+    },
+    "Snapshot Management": {
+        "async_actions": {"create", "delete"},
+        "timing": "10-60 seconds",
+        "verify_cmd": "List volume snapshots with get_volume_snapshots",
+    },
+    "Heat Stack Management": {
+        "async_actions": {"create", "update", "delete"},
+        "timing": "2-10 minutes",
+        "verify_cmd": "List all Heat stacks",
+    },
+    # These calls complete when the API returns. set_image create makes an
+    # image record without data, which stays queued.
+    "Image Management": {"async_actions": set()},
+    "Flavor Management": {"async_actions": set()},
+    "Project Management": {"async_actions": set()},
+    "Server Group Management": {"async_actions": set()},
+    "Network Management": {"async_actions": set()},
+    "Quota Management": {"async_actions": set()},
+    "Keypair Management": {"async_actions": set()},
+    "Server Properties Management": {"async_actions": set()},
+    "Server Security Group Management": {"async_actions": set()},
+    # set_server_dump always reports that it is not implemented.
+    "Server Dump Creation": {"async_actions": set()},
+}
+
+
+def handle_operation_result(result: dict[str, Any], operation_name: str,
+                            details: dict[str, str] | None = None,
+                            asynchronous: bool | None = None) -> str:
     """
     Handle operation results consistently across all MCP tools.
     
     Args:
         result: Result dictionary from core function
-        operation_name: Name of the operation (e.g., "Instance Management", "Network Creation")
-        details: Additional details to include in error message (optional)
+        operation_name: A key of ASYNC_OPERATIONS (e.g., "Instance Management")
+        details: Additional details to include in error message (optional);
+            details["Action"] selects the action in ASYNC_OPERATIONS
+        asynchronous: Overrides the ASYNC_OPERATIONS decision when the action
+            name alone does not decide it (optional)
     
     Returns:
         Success JSON or clear error message
@@ -50,63 +138,20 @@ def handle_operation_result(result: dict[str, Any], operation_name: str, details
     
     # Enhanced handling for successful operations with tool-specific async guidance
     if isinstance(result, dict) and result.get('success') is True:
-        # Extract operation details from various parameter structures
         action = details.get('Action', 'operation') if details else 'operation'
         resource_name = (details.get('Instance') or details.get('Volume') or 
                         details.get('Network') or details.get('Stack') or 
                         details.get('Image') or details.get('Keypair') or 'resource') if details else 'resource'
-        
-        # Tool-specific async handling and verification commands
-        async_operations = {
-            "Instance Management": {
-                "async_actions": ["start", "stop", "restart", "reboot", "create", "delete", "resize", "rebuild"],
-                "timing": "30-60 seconds",
-                "verify_cmd": f"Show instance status for {resource_name}"
-            },
-            "Volume Management": {
-                "async_actions": ["create", "delete", "extend", "attach", "detach",
-                                  "snapshot", "upload_to_image"],
-                "timing": "10-30 seconds; upload_to_image can take minutes", 
-                "verify_cmd": "List all volumes"
-            },
-            "Network Management": {
-                "async_actions": ["create", "delete"],
-                "timing": "5-15 seconds",
-                "verify_cmd": "Show all networks"
-            },
-            "Heat Stack Management": {
-                "async_actions": ["create", "update", "delete"],
-                "timing": "2-10 minutes",
-                "verify_cmd": "List all Heat stacks"
-            },
-            "Image Management": {
-                "async_actions": ["create", "delete", "update"],
-                "timing": "1-5 minutes",
-                "verify_cmd": "List available images"
-            },
-            "Quota Management": {
-                "async_actions": [],  # Usually synchronous
-                "timing": "immediate",
-                "verify_cmd": "Show quota usage and limits"
-            },
-            "Keypair Management": {
-                "async_actions": [],  # Usually synchronous
-                "timing": "immediate", 
-                "verify_cmd": "List all keypairs"
-            }
-        }
-        
-        tool_config = async_operations.get(operation_name, {
-            "async_actions": ["create", "delete", "update"],
-            "timing": "variable",
-            "verify_cmd": f"Check {operation_name.lower()} status"
-        })
-        
-        # Only add async note for operations that are actually asynchronous
-        if action.lower() in tool_config.get("async_actions", []):
+        tool_config = ASYNC_OPERATIONS[operation_name]
+        if asynchronous is None:
+            asynchronous = action.lower() in tool_config["async_actions"]
+
+        if asynchronous:
             if "message" in result:
                 timing = tool_config.get("timing", "variable")
-                verify_cmd = tool_config.get("verify_cmd", f"Check {operation_name.lower()} status")
+                verify_cmd = tool_config.get(
+                    "verify_cmd", f"Check {operation_name.lower()} status"
+                ).format(resource=resource_name)
                 
                 result["message"] += f"\n\n📋 Note: This is an asynchronous operation. The {action} command has been initiated successfully (expected completion: {timing}). You can verify the status using '{verify_cmd}'."
             

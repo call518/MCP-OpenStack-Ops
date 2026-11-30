@@ -69,8 +69,11 @@ async def set_floating_ip(action: str, floating_network_id: str = "", port_id: s
             kwargs['description'] = description.strip()
             
         result_data = _set_floating_ip(internal_action, **kwargs)
-        
-        # Use centralized result handling
+
+        # Binding or unbinding a port finishes later (status DOWN -> ACTIVE);
+        # allocating, releasing or changing only the description does not.
+        changes_port = internal_action in ('associate', 'disassociate') or (
+            internal_action in ('allocate', 'set') and 'port_id' in kwargs)
         return handle_operation_result(
             result_data,
             "Floating IP Management",
@@ -79,7 +82,8 @@ async def set_floating_ip(action: str, floating_network_id: str = "", port_id: s
                 "Network ID": floating_network_id or "Not specified",
                 "Port ID": port_id or "Not specified",
                 "IP Address": floating_ip_address or "Not specified"
-            }
+            },
+            asynchronous=changes_port,
         )
         
     except Exception as e:
