@@ -36,6 +36,14 @@ async def set_heat_stack(stack_names: str, action: str, template: str = "",
       or ResourceGroup. Scaling triggered by an Aodh alarm runs with a trust,
       and creating a top-level stack from a trust fails with HTTP 403 because
       Keystone forbids trust redelegation. Use a nested template in files.
+    - In alarm_actions, ok_actions and insufficient_data_actions of
+      OS::Aodh::* alarms, prefix a scaling policy's signal_url with trust+:
+      str_replace: {template: trust+url, params: {url: {get_attr:
+      [scale_up_policy, signal_url]}}}. Without trust+, Aodh calls Heat
+      without a token and scaling never happens; validate, create and update
+      reject such a template (template and files are checked; values from
+      get_param are not). alarm_url (heat-api-cfn pre-signed URL) is accepted
+      with a warning because it works only where heat-api-cfn runs.
     - create, update and delete are asynchronous; confirm the final state
       with get_heat_stacks or get_heat_stack_details.
 

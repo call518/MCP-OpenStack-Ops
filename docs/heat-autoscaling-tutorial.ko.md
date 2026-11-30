@@ -105,9 +105,13 @@ test-rockylinux-9 VM(웹서버)으로 새 기준 이미지를 만들어서 TLS �
   (`type: member.yaml`)은 Heat 내부에서 생성되므로 동작합니다. `set_heat_stack`은
   중첩 템플릿 내용을 같은 이름의 키로 `files`에 받아야 하며, MCP 서버는 로컬
   경로나 URL을 읽지 않습니다.
-- **signal URL의 `trust+` 접두어.** `signal_url`은 미리 서명된 Heat URL입니다.
-  `trust+`를 붙이면 Aodh notifier가 URL을 익명으로 호출하지 않고 알람의 trust로
-  인증합니다.
+- **signal URL의 `trust+` 접두어.** `signal_url`은 Keystone 토큰이 필요한 Heat
+  API URL이며, 미리 서명된 URL이 아닙니다. `trust+`를 붙이면 Aodh notifier가 알람의
+  trust로 토큰을 받습니다. 붙이지 않으면 Aodh의 REST notifier가 토큰 없이 URL을
+  호출하고, Heat가 신호를 거부해 그룹이 확장되지 않습니다. `set_heat_stack`은 이런
+  템플릿을 validate, create, update에서 거부합니다. `alarm_url`은 미리 서명된
+  heat-api-cfn URL로, heat-api-cfn이 동작하는 환경에서만 `trust+` 없이 동작하며, 도구는
+  경고와 함께 허용합니다.
 - **나노초 단위 임계값.** Stein 이후 Ceilometer는 `cpu_util`을 만들지 않습니다.
   알람은 `metric: cpu`와 `aggregation_method: rate:mean`을 쓰며, 그 값은
   granularity 구간당 CPU 시간(나노초)입니다:

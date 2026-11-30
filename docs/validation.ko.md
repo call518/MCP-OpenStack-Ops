@@ -1114,3 +1114,16 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   `get_secret_stores`는 Barbican 다중 secret store가 필요하고(2026-11-29에 이를 켜서
   통과), `set_server_dump`는 문서에 적힌 미지원 결과를 반환했습니다. 테스트 리소스는 모두
   삭제되어 없음을 확인했습니다.
+- **`set_heat_stack`에 Aodh 알람 동작 검사를 추가한 뒤 로컬 단위 테스트 (2026-11-30,
+  `e3d0001` 기반의 커밋 전 작업 트리):** `uv run --locked --extra dev python -m pytest -q
+  tests`로 1050/1050 (100%), 실패와 skip 없음. `test_project_isolation.py`는 1/1.
+  이제 validate, create, update는 템플릿이나 `files` 항목의 `OS::Aodh::*`
+  `alarm_actions`, `ok_actions`, `insufficient_data_actions`가 스케일링 정책의
+  `signal_url`이나 Heat signal URL 문자열을 `trust+` 접두어 없이 쓰면 요청을 보내기 전에
+  거부합니다. `alarm_url`과 heat-api-cfn URL은 `warnings` 항목과 함께 허용합니다. 새
+  테스트 46건은 동작 키와 동작마다 거부되는 형식, `existing=true` update에서 `files`의
+  중첩 템플릿 검사, 허용되는 형식(`str_replace`, `list_join`, 문자열로 붙인 `trust+`,
+  다른 notifier, `get_param`), 경고, outputs의 `signal_url`을 다룹니다. 새 테스트를
+  `e3d0001`에서 실행하지는 않았습니다. `docs/heat-autoscaling-tutorial.ko.md`의 `trust+`
+  템플릿은 오류나 경고 없이 검사를 통과합니다. 변경한 파일에 대한 ruff 지적은 0건입니다.
+  거부 경로는 live 클라우드에서 실행하지 않았습니다(⚠️ Live unverified).

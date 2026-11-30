@@ -111,9 +111,14 @@ and this server's tool descriptions:
   (`type: member.yaml`) is created inside Heat and works. `set_heat_stack`
   needs the nested template's content in `files`, keyed by the same name; the
   MCP server does not read local paths or URLs.
-- **`trust+` prefix on the signal URL.** `signal_url` is a pre-signed Heat
-  URL. With `trust+`, the Aodh notifier authenticates with the alarm's trust
-  instead of calling the URL anonymously.
+- **`trust+` prefix on the signal URL.** `signal_url` is a Heat API URL
+  that needs a Keystone token; it is not pre-signed. With `trust+`, the Aodh
+  notifier gets a token from the alarm's trust. Without it, Aodh's REST
+  notifier calls the URL without a token, Heat rejects the signal, and the
+  group never scales. `set_heat_stack` rejects such a template in validate,
+  create and update. `alarm_url` is a pre-signed heat-api-cfn URL that works
+  without `trust+` only where heat-api-cfn runs; the tool accepts it with a
+  warning.
 - **Thresholds in nanoseconds.** Since Stein, Ceilometer no longer produces
   `cpu_util`. The alarms use `metric: cpu` with `aggregation_method: rate:mean`,
   whose value is CPU time in nanoseconds per granularity window:

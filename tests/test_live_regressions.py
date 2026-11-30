@@ -152,6 +152,82 @@ def test_heat_validate_posts_template_files_and_environment(conn):
     assert not orchestration.set_heat_stack('check', 'validate')['success']
 
 
+def _alarm_template(action, key='alarm_actions', alarm_type='OS::Aodh::GnocchiAggregationByResourcesAlarm'):
+    return {'heat_template_version': '2018-08-31', 'resources': {
+        'up': {'type': 'OS::Heat::ScalingPolicy', 'properties': {}},
+        'cpu_high': {'type': alarm_type, 'properties': {key: [action]}},
+    }}
+
+
+_SIGNAL = {'get_attr': ['up', 'signal_url']}
+_ALARM_URL = {'get_attr': ['up', 'alarm_url']}
+_NATIVE_URL = 'http://heat:8004/v1/p/stacks/s/1/resources/up/signal'
+_CFN_URL = 'http://heat:8000/v1/signal/arn%3Aopenstack%3Aheat?Signature=x'
+
+
+@pytest.mark.parametrize('action', [
+    _SIGNAL,
+    {'str_replace': {'template': 'url', 'params': {'url': _SIGNAL}}},
+    {'list_join': ['', ['http', _SIGNAL]]},
+    _NATIVE_URL,
+])
+@pytest.mark.parametrize('key', ['alarm_actions', 'ok_actions', 'insufficient_data_actions'])
+@pytest.mark.parametrize('op', ['validate', 'create', 'update'])
+def test_heat_rejects_signal_url_without_trust_prefix(conn, action, key, op):
+    # The Aodh REST notifier called :8004/.../signal without a token, so no
+    # scaling signal ever reached Heat.
+    conn.orchestration.stacks.return_value = [_owned_stack()]
+    result = orchestration.set_heat_stack(
+        'app', op, template=_alarm_template(action, key))
+    assert not result['success']
+    assert f'cpu_high.properties.{key}' in result['message']
+    assert 'trust+' in result['message']
+    conn.orchestration.post.assert_not_called()
+    conn.orchestration.create_stack.assert_not_called()
+    conn.orchestration.update_stack.assert_not_called()
+
+
+def test_heat_checks_alarm_actions_in_files_and_yaml(conn):
+    member = ('heat_template_version: 2018-08-31\nresources:\n  a:\n'
+              '    type: OS::Aodh::Alarm\n    properties:\n'
+              '      alarm_actions: [{get_attr: [p, signal_url]}]\n')
+    result = orchestration.set_heat_stack('app', 'update', existing=True,
+                                          files={'member.yaml': member})
+    assert not result['success'] and 'member.yaml: resources.a' in result['message']
+    conn.orchestration.patch.assert_not_called()
+
+
+@pytest.mark.parametrize('action', [
+    {'str_replace': {'template': 'trust+url', 'params': {'url': _SIGNAL}}},
+    {'list_join': ['', ['trust+', _SIGNAL]]},
+    'trust+' + _NATIVE_URL,
+    'log://',
+    'http://webhook.example/hook',
+    {'get_param': 'alarm_action'},
+])
+def test_heat_accepts_trust_signal_and_other_alarm_actions(conn, action):
+    conn.orchestration.create_stack.return_value = Stack(id='s', stack_name='app')
+    result = orchestration.set_heat_stack('app', 'create', template=_alarm_template(action))
+    assert result['success'], result
+    assert 'warnings' not in result
+
+
+@pytest.mark.parametrize('action', [_ALARM_URL, _CFN_URL])
+def test_heat_warns_on_alarm_url(conn, action):
+    conn.orchestration.create_stack.return_value = Stack(id='s', stack_name='app')
+    result = orchestration.set_heat_stack('app', 'create', template=_alarm_template(action))
+    assert result['success'], result
+    assert 'heat-api-cfn' in result['warnings'][0]
+
+
+def test_heat_ignores_signal_url_outside_aodh_actions(conn):
+    # Outputs and non-Aodh resources may expose signal_url for manual use.
+    template = _alarm_template(_SIGNAL, alarm_type='OS::Heat::None')
+    template['outputs'] = {'scale_up_url': {'value': _SIGNAL}}
+    conn.orchestration.create_stack.return_value = Stack(id='s', stack_name='app')
+    assert orchestration.set_heat_stack('app', 'create', template=template)['success']
+
+
 @pytest.mark.asyncio
 async def test_heat_tool_parses_files_environment_and_options(monkeypatch):
     module = importlib.import_module('mcp_openstack_ops.tools.set_heat_stack')

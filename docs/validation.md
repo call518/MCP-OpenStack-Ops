@@ -1316,3 +1316,20 @@ an earlier full summary.
   needs Barbican multiple secret stores (it passed on 2026-11-29 with them
   enabled), and `set_server_dump` returned its documented unsupported result.
   All test resources were deleted and confirmed absent.
+- **Local unit tests after adding the Aodh alarm action check to
+  `set_heat_stack` (2026-11-30; uncommitted working tree based on `e3d0001`):**
+  1050/1050 (100%) with `uv run --locked --extra dev python -m pytest -q tests`,
+  no failures or skipped tests; `test_project_isolation.py` 1/1. validate,
+  create and update now reject a template or `files` entry whose `OS::Aodh::*`
+  `alarm_actions`, `ok_actions` or `insufficient_data_actions` use a scaling
+  policy's `signal_url`, or a literal Heat signal URL, without the `trust+`
+  prefix, before any request is sent; `alarm_url` and heat-api-cfn URLs are
+  accepted with a `warnings` entry. The 46 new cases cover the rejected forms
+  for each action key and action, the check of a nested template in `files`
+  for update with `existing=true`, accepted forms (`trust+` via `str_replace`,
+  `list_join` or a literal, other notifiers, `get_param`), the warning, and
+  `signal_url` in outputs. The new cases were not run against `e3d0001`. The
+  `trust+` template in `docs/heat-autoscaling-tutorial.md` passes the check
+  with no errors or warnings. ruff reports no findings in the changed files.
+  The rejection path was not exercised against a live cloud (⚠️ Live
+  unverified).

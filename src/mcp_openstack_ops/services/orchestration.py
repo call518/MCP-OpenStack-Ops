@@ -5,8 +5,11 @@ This module contains functions for managing Heat stacks and orchestration operat
 """
 
 import logging
+import re
 from typing import Any
 from urllib.parse import urlsplit
+
+import yaml
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -154,6 +157,101 @@ def _heat_stack_body(kwargs: dict[str, Any]) -> dict[str, Any]:
     return body
 
 
+_AODH_ACTION_KEYS = ('alarm_actions', 'ok_actions', 'insufficient_data_actions')
+# Heat native API signal URL (heat-api, needs a Keystone token).
+_HEAT_SIGNAL_URL = re.compile(r'^https?://[^?]*/stacks/[^?]*/resources/[^/?]+/signal(\?|$)')
+# Pre-signed heat-api-cfn URL (alarm_url).
+_HEAT_CFN_SIGNAL_URL = re.compile(r'^https?://[^?]*/v1/signal/')
+_TRUST_SIGNAL_EXAMPLE = ("str_replace: {template: trust+url, params: "
+                         "{url: {get_attr: [<policy>, signal_url]}}}")
+
+
+def _starts_with_trust(value: Any) -> bool:
+    """Whether a HOT expression statically resolves to a 'trust+' string."""
+    if isinstance(value, str):
+        return value.startswith('trust+')
+    if isinstance(value, dict) and len(value) == 1:
+        (func, args), = value.items()
+        if func == 'str_replace' and isinstance(args, dict):
+            return _starts_with_trust(args.get('template'))
+        if func == 'list_join' and isinstance(args, list) and len(args) == 2 \
+                and isinstance(args[1], list) and args[1]:
+            return _starts_with_trust(args[1][0])
+    return False
+
+
+def _get_attr_names(value: Any) -> set[str]:
+    """Attribute names referenced by get_attr anywhere inside a HOT expression."""
+    if isinstance(value, list):
+        return set().union(*(_get_attr_names(v) for v in value))
+    if not isinstance(value, dict):
+        return set()
+    names = set().union(*(_get_attr_names(v) for v in value.values()))
+    attr = value.get('get_attr')
+    if isinstance(attr, list) and len(attr) >= 2 and isinstance(attr[1], str):
+        names.add(attr[1])
+    return names
+
+
+def _check_aodh_alarm_actions(template: Any, files: Any) -> tuple[list[str], list[str]]:
+    """Find Aodh alarm actions that cannot reach a Heat scaling policy.
+
+    Checks the OS::Aodh::* resources of the template and of each file in
+    files. Values that only resolve at stack time (get_param and others) are
+    not judged.
+
+    Returns:
+        (errors, warnings). An error is a Heat signal_url without the trust+
+        prefix: the Aodh REST notifier then calls Heat without a token and
+        Heat rejects the signal. A warning is an alarm_url, which works only
+        where heat-api-cfn is running.
+    """
+    documents = {'template': template}
+    if isinstance(files, dict):
+        documents.update(files)
+    errors: list[str] = []
+    warnings: list[str] = []
+    for source, content in documents.items():
+        if isinstance(content, str):
+            try:
+                content = yaml.safe_load(content)
+            except yaml.YAMLError:
+                continue  # Heat reports syntax errors itself.
+        resources = content.get('resources') if isinstance(content, dict) else None
+        if not isinstance(resources, dict):
+            continue
+        for res_name, res in resources.items():
+            if not (isinstance(res, dict) and isinstance(res.get('type'), str)
+                    and res['type'].startswith('OS::Aodh::')):
+                continue
+            props = res.get('properties')
+            if not isinstance(props, dict):
+                continue
+            for key in _AODH_ACTION_KEYS:
+                actions = props.get(key)
+                if actions is None:
+                    continue
+                for action in actions if isinstance(actions, list) else [actions]:
+                    where = f'{source}: resources.{res_name}.properties.{key}'
+                    if _starts_with_trust(action):
+                        continue
+                    attrs = _get_attr_names(action)
+                    url = action if isinstance(action, str) else ''
+                    if 'signal_url' in attrs or _HEAT_SIGNAL_URL.match(url):
+                        errors.append(
+                            f'{where} uses a Heat signal_url without the trust+ '
+                            'prefix. Aodh then calls Heat without a Keystone token '
+                            'and the scaling policy never receives the signal. '
+                            f'Use {_TRUST_SIGNAL_EXAMPLE}.')
+                    elif 'alarm_url' in attrs or _HEAT_CFN_SIGNAL_URL.match(url):
+                        warnings.append(
+                            f'{where} uses an alarm_url (heat-api-cfn pre-signed '
+                            'URL). It works only where heat-api-cfn is running and '
+                            'exposes the signature in the alarm definition. The '
+                            f'standard form is {_TRUST_SIGNAL_EXAMPLE}.')
+    return errors, warnings
+
+
 def set_heat_stack(stack_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage Heat stacks (create, delete, update, validate).
@@ -170,6 +268,16 @@ def set_heat_stack(stack_name: str, action: str, **kwargs) -> dict[str, Any]:
     try:
         # Import here to avoid circular imports
         from ..connection import get_openstack_connection
+        alarm_warnings: list[str] = []
+        if action.lower() in ('validate', 'create', 'update'):
+            errors, alarm_warnings = _check_aodh_alarm_actions(
+                kwargs.get('template'), kwargs.get('files'))
+            if errors:
+                message = ('Aodh alarm actions cannot signal Heat: '
+                           + ' '.join(errors))
+                return {'success': False, 'message': message, 'error': message}
+        warning_field = {'warnings': alarm_warnings} if alarm_warnings else {}
+
         conn = get_openstack_connection()
 
         if action.lower() == 'validate':
@@ -185,7 +293,8 @@ def set_heat_stack(stack_name: str, action: str, **kwargs) -> dict[str, Any]:
             return {
                 'success': True,
                 'message': 'Heat template is valid',
-                'validation': response.json()
+                'validation': response.json(),
+                **warning_field,
             }
 
         if action.lower() == 'create':
@@ -204,7 +313,8 @@ def set_heat_stack(stack_name: str, action: str, **kwargs) -> dict[str, Any]:
                     'id': stack.id,
                     'name': stack.name,
                     'status': stack.status
-                }
+                },
+                **warning_field,
             }
             
         elif action.lower() == 'delete':
@@ -245,7 +355,8 @@ def set_heat_stack(stack_name: str, action: str, **kwargs) -> dict[str, Any]:
                 return {
                     'success': True,
                     'message': f'Heat stack "{stack_name}" update (existing) accepted',
-                    'stack': {'id': stack.id, 'name': stack.name}
+                    'stack': {'id': stack.id, 'name': stack.name},
+                    **warning_field,
                 }
 
             if not body.get('template'):
@@ -265,7 +376,8 @@ def set_heat_stack(stack_name: str, action: str, **kwargs) -> dict[str, Any]:
                     'id': updated_stack.id,
                     'name': updated_stack.name,
                     'status': updated_stack.status
-                }
+                },
+                **warning_field,
             }
         else:
             return {
