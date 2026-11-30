@@ -137,7 +137,7 @@ async def verify():
 asyncio.run(verify())
 '''
     result = subprocess.run(
-        [sys.executable, '-c', script],
+        [sys.executable, '-c', script], check=False,
         cwd=Path(__file__).resolve().parents[1],
         env={**os.environ, 'ALLOW_MODIFY_OPERATIONS': str(enabled).lower()},
         capture_output=True, text=True, timeout=60,

@@ -50,41 +50,41 @@ def conn(monkeypatch):
 
 
 def _lb(**overrides):
-    attrs = dict(
-        id='lb-1', name='web-lb', description='', vip_address='10.0.0.10',
-        vip_port_id='port-1', vip_subnet_id='subnet-1', vip_network_id='net-1',
-        provisioning_status='ACTIVE', operating_status='ONLINE',
-        is_admin_state_up=False, project_id='project-a', provider='amphora',
-    )
+    attrs = {
+        'id': 'lb-1', 'name': 'web-lb', 'description': '', 'vip_address': '10.0.0.10',
+        'vip_port_id': 'port-1', 'vip_subnet_id': 'subnet-1', 'vip_network_id': 'net-1',
+        'provisioning_status': 'ACTIVE', 'operating_status': 'ONLINE',
+        'is_admin_state_up': False, 'project_id': 'project-a', 'provider': 'amphora',
+    }
     attrs.update(overrides)
     return LoadBalancer.existing(**attrs)
 
 
 def _listener(lb_id='lb-1', **overrides):
-    attrs = dict(
-        id='lis-1', name='http', description='', protocol='HTTP', protocol_port=80,
-        is_admin_state_up=False, load_balancers=[{'id': lb_id}], default_pool_id=None,
-    )
+    attrs = {
+        'id': 'lis-1', 'name': 'http', 'description': '', 'protocol': 'HTTP', 'protocol_port': 80,
+        'is_admin_state_up': False, 'load_balancers': [{'id': lb_id}], 'default_pool_id': None,
+    }
     attrs.update(overrides)
     return Listener.existing(**attrs)
 
 
 def _pool(**overrides):
-    attrs = dict(
-        id='pool-1', name='web-pool', description='', protocol='HTTP',
-        lb_algorithm='ROUND_ROBIN', listener_id='lis-1', is_admin_state_up=False,
-        provisioning_status='ACTIVE', operating_status='ONLINE',
-    )
+    attrs = {
+        'id': 'pool-1', 'name': 'web-pool', 'description': '', 'protocol': 'HTTP',
+        'lb_algorithm': 'ROUND_ROBIN', 'listener_id': 'lis-1', 'is_admin_state_up': False,
+        'provisioning_status': 'ACTIVE', 'operating_status': 'ONLINE',
+    }
     attrs.update(overrides)
     return Pool.existing(**attrs)
 
 
 def _member(**overrides):
-    attrs = dict(
-        id='mem-1', name='web-1', address='10.0.0.21', protocol_port=8080, weight=5,
-        is_admin_state_up=False, provisioning_status='ACTIVE',
-        operating_status='ONLINE', backup=False,
-    )
+    attrs = {
+        'id': 'mem-1', 'name': 'web-1', 'address': '10.0.0.21', 'protocol_port': 8080, 'weight': 5,
+        'is_admin_state_up': False, 'provisioning_status': 'ACTIVE',
+        'operating_status': 'ONLINE', 'backup': False,
+    }
     attrs.update(overrides)
     return Member.existing(**attrs)
 

@@ -574,7 +574,7 @@ async def run(args) -> int:
                         timeout=args.timeout)
                 if action == 'lock':
                     details = await r.call('get_instance_details', {'instance_names': vm})
-                    r.check('get_instance_details reports locked=true', lambda: (
+                    r.check('get_instance_details reports locked=true', lambda details=details: (
                         '"locked": true' in details, details[:200]))
             r.check('server locked flag cleared', lambda: (
                 not conn.compute.get_server(r.server(vm).id).is_locked, 'is_locked checked'))
@@ -602,7 +602,7 @@ async def run(args) -> int:
                 list((conn.compute.get_server(r.server(vm).id).addresses or {}).keys())), timeout=60)
             await r.call('set_server_fixed_ip', {'instance_name': vm, 'action': 'add',
                                                  'network': f'{P}-net'}, kind='write')
-            time.sleep(10)
+            await asyncio.sleep(10)
             addrs = (conn.compute.get_server(r.server(vm).id).addresses or {}).get(f'{P}-net', [])
             if len(addrs) > 1:
                 await r.call('set_server_fixed_ip', {'instance_name': vm, 'action': 'remove',
@@ -865,20 +865,20 @@ def sdk_cleanup(prefix: str) -> list[str]:
         for st in conn.orchestration.stacks():
             if st.name.startswith(prefix):
                 attempt(f'stack {st.name}', lambda st=st: conn.orchestration.delete_stack(st))
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f'  cleanup listing failed: {exc}')
     try:
         for b in conn.block_storage.backups():
             if (b.name or '').startswith(prefix):
                 attempt(f'backup {b.name}', lambda b=b: conn.block_storage.delete_backup(b, force=True))
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f'  cleanup listing failed: {exc}')
     try:
         for v in conn.block_storage.volumes():
             if (v.name or '').startswith(prefix):
                 attempt(f'volume {v.name}', lambda v=v: conn.block_storage.delete_volume(v, force=True))
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f'  cleanup listing failed: {exc}')
     return removed
 
 

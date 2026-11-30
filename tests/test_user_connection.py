@@ -333,9 +333,9 @@ def test_catalog_or_redirect_cannot_send_token_over_http(monkeypatch):
                                headers={"X-Auth-Token": "token"}).prepare()
     send = Mock()
     monkeypatch.setattr(requests.Session, "send", send)
-    with users.RestrictedSession("https") as session:
-        with pytest.raises(ValueError, match="require HTTPS"):
-            session.send(request)
+    with users.RestrictedSession("https") as session, \
+            pytest.raises(ValueError, match="require HTTPS"):
+        session.send(request)
     send.assert_not_called()
 
 
@@ -543,9 +543,9 @@ async def test_other_routes_still_require_credentials(monkeypatch, path):
     (b'{"error":{"message":"Parse error: private-value"}}', 'invalid_json'),
     (b'{"error":{"message":"Validation error: private-value"}}', 'invalid_jsonrpc'),
     (b'{"error":{"message":"Bad Request: Unsupported protocol version: private-value"}}', 'unsupported_protocol'),
-    (b'{"error":{"message":"params._meta must be an object carrying the required '
-     b"'io.modelcontextprotocol/protocolVersion' and 'io.modelcontextprotocol/clientCapabilities' "
-     b'envelope keys"}}', 'unsupported_protocol'),
+    ((b'{"error":{"message":"params._meta must be an object carrying the required '
+      b"'io.modelcontextprotocol/protocolVersion' and 'io.modelcontextprotocol/clientCapabilities' "
+      b'envelope keys"}}'), 'unsupported_protocol'),
     (b'{"error":{"message":"Bad Request: Missing session ID"}}', 'missing_session_id'),
     (b'{"error":{"message":"private-value"}}', 'unclassified'),
     (b'[]', 'unclassified'), (b'null', 'unclassified'),
@@ -567,20 +567,20 @@ async def test_real_transport_rejections_are_diagnosed_without_request_values(
     server = FastMCP('transport-diagnostic-test')
     app = server.http_app(stateless_http=True, json_response=True,
                          middleware=[Middleware(users.UserConnectionMiddleware)])
-    async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
-                                     base_url='https://mcp.example') as client:
-            base_headers = {**headers(), 'Accept': 'application/json',
-                            'Content-Type': 'application/json'}
-            replies = [await client.post('/mcp', headers=base_headers,
-                                         content='private-value')]
-            replies.append(await client.post('/mcp', headers=base_headers,
-                                             json={'private-value': True}))
-            replies.append(await client.post('/mcp', headers={
-                **base_headers, 'MCP-Protocol-Version': 'private-value',
-            }, json={'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}))
-            ok = await client.post('/mcp', headers=base_headers,
-                                   json={'jsonrpc': '2.0', 'id': 2, 'method': 'ping'})
+    async with app.router.lifespan_context(app), \
+            httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                              base_url='https://mcp.example') as client:
+        base_headers = {**headers(), 'Accept': 'application/json',
+                        'Content-Type': 'application/json'}
+        replies = [await client.post('/mcp', headers=base_headers,
+                                     content='private-value')]
+        replies.append(await client.post('/mcp', headers=base_headers,
+                                         json={'private-value': True}))
+        replies.append(await client.post('/mcp', headers={
+            **base_headers, 'MCP-Protocol-Version': 'private-value',
+        }, json={'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}))
+        ok = await client.post('/mcp', headers=base_headers,
+                               json={'jsonrpc': '2.0', 'id': 2, 'method': 'ping'})
     assert [r.status_code for r in replies] == [400, 400, 400]
     assert ok.status_code == 200
     messages = '\n'.join(r.getMessage() for r in caplog.records

@@ -391,7 +391,7 @@ def main(argv: list[str] | None = None) -> None:
     host = args.host or os.getenv("FASTMCP_HOST", "127.0.0.1")
     
     # Port determination (simplified)
-    port = args.port or int(os.getenv("FASTMCP_PORT", 8080))
+    port = args.port or int(os.getenv("FASTMCP_PORT", "8080"))
     
     # Authentication setting determination
     if args.auth_enable is None:

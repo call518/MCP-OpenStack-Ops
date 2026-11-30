@@ -252,7 +252,7 @@ def test_volume_detach_uses_server_then_volume(volume_connection):
 
 
 def test_volume_detach_rejects_foreign_server(volume_connection):
-    conn, server, volume = volume_connection
+    conn, server, _volume = volume_connection
     server.project_id = 'other'
     assert not storage.set_volume('data', 'detach')['success']
     conn.compute.delete_volume_attachment.assert_not_called()

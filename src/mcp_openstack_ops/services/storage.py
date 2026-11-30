@@ -961,7 +961,7 @@ def set_volume_qos(action: str, qos_name: str | None = None, **kwargs) -> dict[s
             raise ValueError('qos_name is required')
         specs = kwargs.get('specs', {})
         if not isinstance(specs, dict):
-            raise ValueError('specs must be a JSON object')
+            raise TypeError('specs must be a JSON object')
         if {'name', 'consumer'} & specs.keys():
             raise ValueError('Use qos_name/consumer instead of reserved spec keys')
         api = get_openstack_connection().block_storage

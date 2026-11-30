@@ -37,15 +37,15 @@ def conn(monkeypatch):
 
 
 def _volume(**overrides):
-    attrs = dict(id='vol-1', name='base-src', status='available', size=20,
-                 project_id='project-a', attachments=[])
+    attrs = {'id': 'vol-1', 'name': 'base-src', 'status': 'available', 'size': 20,
+                 'project_id': 'project-a', 'attachments': []}
     attrs.update(overrides)
     return Volume.existing(**attrs)
 
 
 def _snapshot(**overrides):
-    attrs = dict(id='snap-1', name='snap-web', size=20, status='available',
-                 project_id='project-a')
+    attrs = {'id': 'snap-1', 'name': 'snap-web', 'size': 20, 'status': 'available',
+                 'project_id': 'project-a'}
     attrs.update(overrides)
     return Snapshot.existing(**attrs)
 

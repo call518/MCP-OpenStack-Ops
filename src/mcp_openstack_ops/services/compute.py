@@ -792,9 +792,8 @@ def set_instance(instance_name: str, action: str, **kwargs) -> dict[str, Any]:
             metadata = kwargs.get('metadata', {})
             
             # Handle security groups
-            if security_groups:
-                if isinstance(security_groups, str):
-                    security_groups = [security_groups]
+            if security_groups and isinstance(security_groups, str):
+                security_groups = [security_groups]
             
             create_params = {
                 'name': instance_name,
@@ -1807,7 +1806,7 @@ def set_server_floating_ip(instance_name: str, action: str, **kwargs) -> dict[st
             if not fixed_ip:
                 # Use first available private IP
                 addresses = getattr(server, 'addresses', {})
-                for network_name, addrs in addresses.items():
+                for addrs in addresses.values():
                     for addr in addrs:
                         if addr.get('OS-EXT-IPS:type') == 'fixed':
                             fixed_ip = addr['addr']
@@ -2545,10 +2544,10 @@ def set_server_properties(instance_name: str, action: str, **kwargs) -> dict[str
             metadata_updates = metadata_updates.copy()
             
             # Individual property updates
-            for key in kwargs:
+            for key, value in kwargs.items():
                 if key.startswith('property_'):
                     prop_name = key[9:]  # Remove 'property_' prefix
-                    metadata_updates[prop_name] = kwargs[key]
+                    metadata_updates[prop_name] = value
             
             if not update_params and not metadata_updates:
                 return {

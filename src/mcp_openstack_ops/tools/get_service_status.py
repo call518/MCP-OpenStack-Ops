@@ -53,7 +53,7 @@ async def get_service_status() -> str:
                     "total": len(probes),
                     "answered": sum(s.get('state') == 'up' for s in probes),
                 },
-                "service_types": sorted(set(s.get('service_type', 'unknown') for s in services))
+                "service_types": sorted({s.get('service_type', 'unknown') for s in services})
             }
         }
         

@@ -66,9 +66,9 @@ def _external_network():
 
 
 def _floating_ip(**attrs):
-    values = dict(id='fip-1', floating_ip_address='203.0.113.5',
-                  floating_network_id='ext-net', project_id='project-a',
-                  status='DOWN', description='')
+    values = {'id': 'fip-1', 'floating_ip_address': '203.0.113.5',
+                  'floating_network_id': 'ext-net', 'project_id': 'project-a',
+                  'status': 'DOWN', 'description': ''}
     values.update(attrs)
     return FloatingIP.existing(**values)
 

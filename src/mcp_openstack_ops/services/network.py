@@ -81,17 +81,18 @@ def get_network_details(network_name: str = "all", all_projects: bool = False) -
                     # Get subnets for this network with project validation
                     subnets = []
                     for subnet in conn.network.subnets(network_id=network.id):
-                        if getattr(subnet, 'network_id', None) == network.id:
-                            # Enhanced validation using utility functions
-                            if all_projects or _can_read_network_subnet(subnet, network, current_project_id):
-                                subnets.append({
-                                    'id': subnet.id,
-                                    'name': getattr(subnet, 'name', 'unnamed'),
-                                    'cidr': getattr(subnet, 'cidr', 'unknown'),
-                                    'ip_version': getattr(subnet, 'ip_version', 4),
-                                    'gateway_ip': getattr(subnet, 'gateway_ip', None),
-                                    'enable_dhcp': getattr(subnet, 'is_dhcp_enabled', False)
-                                })
+                        # Enhanced validation using utility functions
+                        if (getattr(subnet, 'network_id', None) == network.id
+                                and (all_projects
+                                     or _can_read_network_subnet(subnet, network, current_project_id))):
+                            subnets.append({
+                                'id': subnet.id,
+                                'name': getattr(subnet, 'name', 'unnamed'),
+                                'cidr': getattr(subnet, 'cidr', 'unknown'),
+                                'ip_version': getattr(subnet, 'ip_version', 4),
+                                'gateway_ip': getattr(subnet, 'gateway_ip', None),
+                                'enable_dhcp': getattr(subnet, 'is_dhcp_enabled', False)
+                            })
 
                     networks.append({
                         'id': network.id,
@@ -126,18 +127,18 @@ def get_network_details(network_name: str = "all", all_projects: bool = False) -
                         # Get subnets for this network
                         subnets = []
                         for subnet in conn.network.subnets(network_id=network.id):
-                            if getattr(subnet, 'network_id', None) == network.id:
-                                if _can_read_network_subnet(subnet, network, current_project_id):
-                                    subnets.append({
-                                        'id': subnet.id,
-                                        'name': getattr(subnet, 'name', 'unnamed'),
-                                        'cidr': getattr(subnet, 'cidr', 'unknown'),
-                                        'ip_version': getattr(subnet, 'ip_version', 4),
-                                        'gateway_ip': getattr(subnet, 'gateway_ip', None),
-                                        'enable_dhcp': getattr(subnet, 'is_dhcp_enabled', False),
-                                        'dns_nameservers': getattr(subnet, 'dns_nameservers', []),
-                                        'allocation_pools': getattr(subnet, 'allocation_pools', [])
-                                    })
+                            if (getattr(subnet, 'network_id', None) == network.id
+                                    and _can_read_network_subnet(subnet, network, current_project_id)):
+                                subnets.append({
+                                    'id': subnet.id,
+                                    'name': getattr(subnet, 'name', 'unnamed'),
+                                    'cidr': getattr(subnet, 'cidr', 'unknown'),
+                                    'ip_version': getattr(subnet, 'ip_version', 4),
+                                    'gateway_ip': getattr(subnet, 'gateway_ip', None),
+                                    'enable_dhcp': getattr(subnet, 'is_dhcp_enabled', False),
+                                    'dns_nameservers': getattr(subnet, 'dns_nameservers', []),
+                                    'allocation_pools': getattr(subnet, 'allocation_pools', [])
+                                })
                         
                         networks.append({
                             'id': network.id,

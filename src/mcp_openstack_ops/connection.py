@@ -192,7 +192,7 @@ def get_current_project_id() -> str:
                         break
         
         if not project_id:
-            raise Exception("Unable to determine current project ID")
+            raise RuntimeError("Unable to determine current project ID")
         
         logger.debug(f"Current project ID: {project_id}")
         return project_id
@@ -327,11 +327,11 @@ def validate_resource_ownership(resource: Any, resource_type: str = "resource") 
             return True
             
         # Special handling for flavors - they are typically public and don't have project_id
-        if resource_type.lower() == "flavor":
-            # Most flavors are public and accessible to all projects
-            if not hasattr(resource, 'project_id') or not resource.project_id:
-                logger.debug(f"Public {resource_type} {getattr(resource, 'id', 'unknown')} is accessible")
-                return True
+        # Most flavors are public and accessible to all projects
+        if resource_type.lower() == "flavor" and (
+                not hasattr(resource, 'project_id') or not resource.project_id):
+            logger.debug(f"Public {resource_type} {getattr(resource, 'id', 'unknown')} is accessible")
+            return True
         
         # Special handling for images - include public, community, and shared images
         if resource_type.lower() == "image":

@@ -310,9 +310,9 @@ def set_image_members(action: str, image_name: str, member_project: str | None =
         conn = get_openstack_connection()
         
         image = conn.image.find_image(image_name, ignore_missing=False)
-        if action.lower() in {'add', 'remove'}:
-            if image.owner != conn.current_project_id:
-                raise ValueError('Image is not owned by the current project')
+        if (action.lower() in {'add', 'remove'}
+                and image.owner != conn.current_project_id):
+            raise ValueError('Image is not owned by the current project')
 
         if action.lower() == 'list':
             members = []

@@ -1,7 +1,7 @@
 import logging
 import os
 from datetime import UTC, datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from dotenv import load_dotenv
 from openstack import connection

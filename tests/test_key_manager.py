@@ -215,7 +215,7 @@ def test_acl_add_users_merges_existing_users(conn):
     result = key_manager.set_secret_acl('add_users', 'web-tls', users=['u2', 'u1'])
 
     assert result['success'] is True, result
-    patch = [kw for m, p, kw in conn.calls if m == 'patch'][0]
+    patch = next(kw for m, p, kw in conn.calls if m == 'patch')
     assert patch['json'] == {'read': {'users': ['u1', 'u2']}}
 
 
@@ -231,7 +231,7 @@ def test_acl_set_replaces_users_and_project_access(conn):
         project_access=False)
 
     assert result['success'] is True, result
-    put = [kw for m, p, kw in conn.calls if m == 'put'][0]
+    put = next(kw for m, p, kw in conn.calls if m == 'put')
     assert put['json'] == {'read': {'users': ['u3'], 'project-access': False}}
 
 
@@ -249,10 +249,10 @@ def _lb():
 
 
 def _listener(**overrides):
-    attrs = dict(id='lis-1', name='https', protocol='TERMINATED_HTTPS',
-                 protocol_port=443, is_admin_state_up=True,
-                 load_balancers=[{'id': 'lb-1'}],
-                 default_tls_container_ref=SECRET_REF, sni_container_refs=[])
+    attrs = {'id': 'lis-1', 'name': 'https', 'protocol': 'TERMINATED_HTTPS',
+                 'protocol_port': 443, 'is_admin_state_up': True,
+                 'load_balancers': [{'id': 'lb-1'}],
+                 'default_tls_container_ref': SECRET_REF, 'sni_container_refs': []}
     attrs.update(overrides)
     return Listener.existing(**attrs)
 
@@ -329,11 +329,11 @@ CA_REF = f'{BASE}/secrets/{CA_ID}'
 
 
 def _pool(**overrides):
-    attrs = dict(id='pool-1', name='web-pool', description='', protocol='HTTP',
-                 lb_algorithm='ROUND_ROBIN', is_admin_state_up=True,
-                 provisioning_status='ACTIVE', operating_status='ONLINE',
-                 listeners=[{'id': 'lis-1'}], tls_enabled=True,
-                 ca_tls_container_ref=CA_REF, tls_versions=['TLSv1.3'])
+    attrs = {'id': 'pool-1', 'name': 'web-pool', 'description': '', 'protocol': 'HTTP',
+                 'lb_algorithm': 'ROUND_ROBIN', 'is_admin_state_up': True,
+                 'provisioning_status': 'ACTIVE', 'operating_status': 'ONLINE',
+                 'listeners': [{'id': 'lis-1'}], 'tls_enabled': True,
+                 'ca_tls_container_ref': CA_REF, 'tls_versions': ['TLSv1.3']}
     attrs.update(overrides)
     return Pool.existing(**attrs)
 
