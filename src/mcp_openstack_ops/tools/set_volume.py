@@ -1,6 +1,5 @@
 """Tool implementation for set_volume."""
 
-import json
 from typing import Optional
 
 from ..functions import set_volume as _set_volume

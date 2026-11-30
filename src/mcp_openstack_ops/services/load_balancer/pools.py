@@ -591,7 +591,7 @@ def set_load_balancer_pool_member(action: str, pool_name_or_id: str, member_id: 
             member = None
             try:
                 member = conn.load_balancer.get_member(member_id, pool)
-            except Exception as e:
+            except Exception:
                 return {
                     'success': False,
                     'message': f'Member not found: {member_id}'
@@ -614,7 +614,7 @@ def set_load_balancer_pool_member(action: str, pool_name_or_id: str, member_id: 
             # Find member
             try:
                 member = conn.load_balancer.get_member(member_id, pool)
-            except Exception as e:
+            except Exception:
                 return {
                     'success': False,
                     'message': f'Member not found: {member_id}'
@@ -650,7 +650,7 @@ def set_load_balancer_pool_member(action: str, pool_name_or_id: str, member_id: 
             # Find member
             try:
                 member = conn.load_balancer.get_member(member_id, pool)
-            except Exception as e:
+            except Exception:
                 return {
                     'success': False,
                     'message': f'Member not found: {member_id}'

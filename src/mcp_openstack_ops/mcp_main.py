@@ -123,7 +123,6 @@ def handle_operation_result(result: Dict[str, Any], operation_name: str, details
         return f"Operation completed but response formatting failed: {str(e)}"
 
 
-from .connection import get_openstack_connection
 from .functions import (
     get_instance_by_name as _get_instance_by_name,
     get_network_details as _get_network_details,
@@ -134,7 +133,6 @@ from .functions import (
 )
 
 import json
-from datetime import datetime
 
 # Set up logging (initial level from env; may be overridden by --log-level)
 logging.basicConfig(
@@ -299,7 +297,6 @@ def validate_config(transport_type: str, host: str, port: int) -> None:
 
 def main(argv: Optional[List[str]] = None) -> None:
     """Main entry point for the MCP server."""
-    global mcp
     
     parser = argparse.ArgumentParser(
         prog="mcp-openstack-ops", 

@@ -123,7 +123,6 @@ def get_network_details(network_name: str = "all", all_projects: bool = False) -
                         subnets = []
                         for subnet in conn.network.subnets(network_id=network.id):
                             if getattr(subnet, 'network_id', None) == network.id:
-                                subnet_project = getattr(subnet, 'project_id', None) or getattr(subnet, 'tenant_id', None)
                                 if _can_read_network_subnet(subnet, network, current_project_id):
                                     subnets.append({
                                         'id': subnet.id,

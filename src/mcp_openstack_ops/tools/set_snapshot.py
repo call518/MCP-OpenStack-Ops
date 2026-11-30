@@ -1,6 +1,5 @@
 """Tool implementation for set_snapshot."""
 
-import json
 from ..functions import (
     get_volume_snapshots as _get_volume_snapshots,
     set_snapshot as _set_snapshot,

@@ -1,6 +1,5 @@
 """Tool implementation for set_keypair."""
 
-import json
 from ..functions import (
     get_keypair_list as _get_keypair_list,
     set_keypair as _set_keypair,

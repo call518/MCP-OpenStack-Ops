@@ -427,7 +427,7 @@ def search_instances(
         from ..connection import get_openstack_connection, require_cross_project_read
         if all_projects:
             require_cross_project_read()
-        conn = get_openstack_connection()
+        get_openstack_connection()
 
         if search_fields is None:
             search_fields = ['name', 'id']

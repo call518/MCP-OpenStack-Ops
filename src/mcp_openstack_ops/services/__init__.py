@@ -115,16 +115,8 @@ from .monitoring import (
     get_availability_zones
 )
 
-# Storage service functions  
+# Storage service functions
 from .storage import (
-    get_volume_list,
-    set_volume,
-    get_volume_types,
-    get_volume_snapshots,
-    set_snapshot,
-    set_volume_backups,
-    set_volume_groups,
-    set_volume_qos,
     get_server_volumes,
     set_server_volume
 )

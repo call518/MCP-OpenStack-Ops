@@ -15,8 +15,6 @@ Requirements:
 
 import os
 import sys
-import json
-from typing import Dict, Any
 from dotenv import load_dotenv
 
 # Add source to Python path

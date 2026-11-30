@@ -6,7 +6,7 @@ import json
 import pytest
 
 from mcp_openstack_ops import connection
-import mcp_openstack_ops.mcp_main  # Register tools before importing tool modules.
+import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools before importing tool modules.
 
 PLACEHOLDERS = ('192.168.1.100', 'fip-1', 'default-sg', 'type-1', 'user-1',
                 'error-stack', 'pool-error')

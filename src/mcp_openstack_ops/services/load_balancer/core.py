@@ -7,7 +7,7 @@ creation, deletion, and basic load balancer operations.
 
 import logging
 from datetime import datetime
-from typing import Dict, List, Any, Optional
+from typing import Dict, Any
 from ...connection import get_openstack_connection
 from ..network import find_usable_qos_policy
 from .listeners import listener_belongs_to_load_balancer

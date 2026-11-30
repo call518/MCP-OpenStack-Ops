@@ -55,6 +55,11 @@ where = ["src"]
 # ending the request.
 ignore = ["BLE001"]
 
+[tool.ruff.lint.per-file-ignores]
+# Tools import service functions through this module (from ..functions
+# import ...), so its imports are re-exports, not unused imports.
+"src/mcp_openstack_ops/functions.py" = ["F401"]
+
 [tool.uv]
 # gnocchiclient's CLI stack (cliff -> cmd2) pulls gnureadline on macOS, a C
 # extension without wheels for new Python releases. The server never loads that

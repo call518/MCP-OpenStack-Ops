@@ -468,14 +468,6 @@ def get_project_details(project_name: str = "", all_projects: bool = False) -> D
             'success': False,
             'message': str(e)
         }
-        
-    except Exception as e:
-        logger.error(f"Failed to get project details: {e}")
-        return {
-            'success': False,
-            'message': f'Failed to get project details: {str(e)}',
-            'error': str(e)
-        }
 
 
 def _get_other_project_details(conn, summary: Dict[str, Any]) -> Dict[str, Any]:

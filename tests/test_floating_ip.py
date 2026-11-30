@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-import mcp_openstack_ops.mcp_main  # Register tools before importing a tool module.
+import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools before importing a tool module.
 
 
 @pytest.mark.parametrize("action", ["create", "allocate"])

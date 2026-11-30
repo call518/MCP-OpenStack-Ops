@@ -16,7 +16,7 @@ from openstack.orchestration.v1.stack import Stack
 
 from mcp_openstack_ops import connection, functions
 from mcp_openstack_ops.services import compute, identity, monitoring, network, orchestration
-import mcp_openstack_ops.mcp_main  # Register tools before importing tool modules.
+import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools before importing tool modules.
 
 
 async def invoke(name, **kwargs):

@@ -5,7 +5,6 @@ OpenStack 권한 및 API 접근 진단 스크립트
 import os
 from dotenv import load_dotenv
 from openstack import connection
-import json
 
 def diagnose_openstack_access():
     load_dotenv()
@@ -30,7 +29,7 @@ def diagnose_openstack_access():
         
         # 1. 현재 사용자 정보
         try:
-            token = conn.identity.get_token()
+            conn.identity.get_token()
             print(f"✅ 토큰 획득 성공")
             
             # 사용자 역할 확인

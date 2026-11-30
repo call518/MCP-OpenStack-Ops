@@ -6,7 +6,7 @@ getting usage statistics, quotas, and availability information.
 """
 
 import logging
-from typing import Dict, List, Any, Optional
+from typing import Dict, Any
 from datetime import datetime, timedelta, timezone
 
 # Configure logging
