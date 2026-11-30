@@ -708,7 +708,7 @@ wheels = [
 
 [[package]]
 name = "keystoneauth1"
-version = "5.18.1"
+version = "5.20.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "iso8601" },
@@ -717,9 +717,9 @@ dependencies = [
     { name = "stevedore" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/04/af/268e14554c6bd4a2614872fb2b8431e466ce01415a9783b260ce7fb7ae5c/keystoneauth1-5.18.1.tar.gz", hash = "sha256:8970f9d103f335c39151366d70c001d1bb99b00d73845f03d47825e8dc35ff78", size = 319181, upload-time = "2026-10-12T09:04:48.166Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a7/4e/7a661e8396d7bcd0e48d10494bd8991e2730063d9d054d8c68fde0cb6ff5/keystoneauth1-5.20.0.tar.gz", hash = "sha256:c72a66b3c8546602be8fd1de86fdee71390b4983188489cffe049ed71e28375d", size = 327578, upload-time = "2026-11-26T12:01:36.543Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/78/24/38ccf4476c81435c834d4791804099f305b91087fad171ac17d18fc84ca9/keystoneauth1-5.18.1-py3-none-any.whl", hash = "sha256:2440f1f29e4aaaaf771893e8da7c098ca27548210dc13e964b53fd2aaaedd6b0", size = 367402, upload-time = "2026-10-12T09:04:46.753Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/98/84109b26e1953eb31359a2eaf8ed34e41589e39fb3d65d8533cdc38b3a65/keystoneauth1-5.20.0-py3-none-any.whl", hash = "sha256:7e19fe0029b2afb62a5833295dac54d587d175fda9f04c6182865ad719f5f87f", size = 371006, upload-time = "2026-11-26T12:01:35.084Z" },
 ]
 
 [[package]]
@@ -785,7 +785,7 @@ requires-dist = [
     { name = "fastmcp", specifier = ">=4.1.6" },
     { name = "gnocchiclient", specifier = ">=7.2.0,<8" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.28.1" },
-    { name = "openstacksdk", specifier = ">=4.1.0,<=4.24.0" },
+    { name = "openstacksdk", specifier = ">=4.1.0,<=4.26.0" },
     { name = "pre-commit", specifier = ">=4.6.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.21.0" },
@@ -839,7 +839,7 @@ wheels = [
 
 [[package]]
 name = "openstacksdk"
-version = "4.24.0"
+version = "4.26.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -856,9 +856,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1d/be/6444d563987a6996a82e5046cd010457bc3aa170020bc4d040ba75515a72/openstacksdk-4.24.0.tar.gz", hash = "sha256:fb551350f7dfb80a5afd9dbf4d0e7cc6fa40517da58e5dcd27ae7b2f684e7c5b", size = 1181029, upload-time = "2026-11-19T23:42:10.989Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3f/9c/dd3ea500bfbad807ccd9fe508dda83c88f0de5eac27fcb24966f6993eac8/openstacksdk-4.26.0.tar.gz", hash = "sha256:ab89b8a378af9ba74de87cf37c3f48219cdf4bf0189638a638eb0bd844888b0d", size = 1507259, upload-time = "2026-11-26T12:11:33.746Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1b/37/c0c9893d71cd6eede7dc882c241fffc9608d0f46aae601625f4141088e7f/openstacksdk-4.24.0-py3-none-any.whl", hash = "sha256:da55702625d413c11deec38071739e26c50a4ee879847e4b84f9a71c30cd6e5d", size = 2052585, upload-time = "2026-11-19T23:42:09.476Z" },
+    { url = "https://files.pythonhosted.org/packages/27/ef/6625534eff0d7e58d3409644ded7cef582879c081701a163c5f8e8c113bf/openstacksdk-4.26.0-py3-none-any.whl", hash = "sha256:e230401a4f0df3c239c7945c4abb8b5edef8059d11afb8b208b38503a20aad9e", size = 2090807, upload-time = "2026-11-26T12:11:32.232Z" },
 ]
 
 [[package]]
