@@ -6,7 +6,8 @@ including creating, updating, deleting, and querying pools and their members.
 """
 
 import logging
-from typing import Dict, Any, List, Optional
+from typing import Any
+
 from ...connection import get_openstack_connection
 
 logger = logging.getLogger(__name__)
@@ -15,13 +16,13 @@ POOL_TLS_FIELDS = ('tls_enabled', 'ca_tls_container_ref', 'crl_container_ref',
                    'tls_versions', 'tls_ciphers', 'alpn_protocols')
 
 
-def _pool_tls_attrs(conn, tls_enabled: Optional[bool], tls_container_ref: str,
+def _pool_tls_attrs(conn, tls_enabled: bool | None, tls_container_ref: str,
                     ca_tls_container_ref: str, crl_container_ref: str,
-                    tls_versions: Optional[List[str]], tls_ciphers: str,
-                    alpn_protocols: Optional[List[str]]) -> Dict[str, Any]:
+                    tls_versions: list[str] | None, tls_ciphers: str,
+                    alpn_protocols: list[str] | None) -> dict[str, Any]:
     """Backend re-encryption attributes, with Barbican names resolved to hrefs."""
     from ..key_manager import resolve_secret_ref
-    attrs: Dict[str, Any] = {}
+    attrs: dict[str, Any] = {}
     if tls_enabled is not None:
         attrs['tls_enabled'] = tls_enabled
     for key, value in (('tls_container_ref', tls_container_ref),
@@ -38,17 +39,17 @@ def _pool_tls_attrs(conn, tls_enabled: Optional[bool], tls_container_ref: str,
     return attrs
 
 
-def _pool_tls_info(pool) -> Dict[str, Any]:
+def _pool_tls_info(pool) -> dict[str, Any]:
     return {key: getattr(pool, key, None) for key in POOL_TLS_FIELDS}
 
 
-def _raw_pool(conn, pool_id: str) -> Dict[str, Any]:
+def _raw_pool(conn, pool_id: str) -> dict[str, Any]:
     """Octavia's pool body; the SDK Pool resource has no tls_container_ref."""
     response = conn.load_balancer.get(f'/lbaas/pools/{pool_id}', raise_exc=True)
     return response.json().get('pool', {})
 
 
-def _write_raw_pool(conn, method: str, path: str, body: Dict[str, Any]) -> Any:
+def _write_raw_pool(conn, method: str, path: str, body: dict[str, Any]) -> Any:
     """Send a pool request through the Octavia API, then read it back via the SDK.
 
     Used only when tls_container_ref is set, which openstacksdk does not send.
@@ -58,7 +59,7 @@ def _write_raw_pool(conn, method: str, path: str, body: Dict[str, Any]) -> Any:
     return conn.load_balancer.get_pool(response.json()['pool']['id'])
 
 
-def _with_client_cert(conn, pool, info: Dict[str, Any]) -> Dict[str, Any]:
+def _with_client_cert(conn, pool, info: dict[str, Any]) -> dict[str, Any]:
     try:
         info['tls_container_ref'] = _raw_pool(conn, pool.id).get('tls_container_ref')
     except Exception as e:
@@ -84,7 +85,7 @@ def resource_ref_ids(resource, id_attr: str, list_attr: str) -> list:
     return ids
 
 
-def _pool_relations(pool) -> Dict[str, Any]:
+def _pool_relations(pool) -> dict[str, Any]:
     listener_ids = resource_ref_ids(pool, 'listener_id', 'listeners')
     return {
         'listener_id': listener_ids[0] if listener_ids else None,
@@ -94,7 +95,7 @@ def _pool_relations(pool) -> Dict[str, Any]:
     }
 
 
-def get_load_balancer_pools(listener_name_or_id: str = None) -> Dict[str, Any]:
+def get_load_balancer_pools(listener_name_or_id: str = None) -> dict[str, Any]:
     """
     Get load balancer pools, optionally filtered by listener.
     
@@ -170,7 +171,7 @@ def get_load_balancer_pools(listener_name_or_id: str = None) -> Dict[str, Any]:
         logger.error(f"Failed to get pools: {e}")
         return {
             'success': False,
-            'message': f'Failed to get pools: {str(e)}',
+            'message': f'Failed to get pools: {e!s}',
             'error': str(e)
         }
 
@@ -178,14 +179,14 @@ def get_load_balancer_pools(listener_name_or_id: str = None) -> Dict[str, Any]:
 def set_load_balancer_pool(action: str, pool_name_or_id: str = "", name: str = "", 
                           listener_name_or_id: str = "", protocol: str = "", 
                           lb_algorithm: str = "", description: str = "",
-                          admin_state_up: Optional[bool] = None,
-                          tls_enabled: Optional[bool] = None,
+                          admin_state_up: bool | None = None,
+                          tls_enabled: bool | None = None,
                           tls_container_ref: str = "",
                           ca_tls_container_ref: str = "",
                           crl_container_ref: str = "",
-                          tls_versions: Optional[List[str]] = None,
+                          tls_versions: list[str] | None = None,
                           tls_ciphers: str = "",
-                          alpn_protocols: Optional[List[str]] = None) -> Dict[str, Any]:
+                          alpn_protocols: list[str] | None = None) -> dict[str, Any]:
     """
     Manage load balancer pool operations.
 
@@ -425,12 +426,12 @@ def set_load_balancer_pool(action: str, pool_name_or_id: str = "", name: str = "
         logger.error(f"Failed to manage pool: {e}")
         return {
             'success': False,
-            'message': _with_tls_hint(f'Failed to manage pool: {str(e)}'),
+            'message': _with_tls_hint(f'Failed to manage pool: {e!s}'),
             'error': str(e)
         }
 
 
-def get_load_balancer_pool_members(pool_name_or_id: str) -> Dict[str, Any]:
+def get_load_balancer_pool_members(pool_name_or_id: str) -> dict[str, Any]:
     """
     Get members for a specific load balancer pool.
     
@@ -491,17 +492,17 @@ def get_load_balancer_pool_members(pool_name_or_id: str) -> Dict[str, Any]:
         logger.error(f"Failed to get pool members: {e}")
         return {
             'success': False,
-            'message': f'Failed to get pool members: {str(e)}',
+            'message': f'Failed to get pool members: {e!s}',
             'error': str(e)
         }
 
 
 def set_load_balancer_pool_member(action: str, pool_name_or_id: str, member_id: str = "", 
                                  name: str = "", address: str = "", protocol_port: int = 0,
-                                 weight: Optional[int] = None,
-                                 admin_state_up: Optional[bool] = None,
-                                 backup: Optional[bool] = None, monitor_address: str = "",
-                                 monitor_port: int = 0) -> Dict[str, Any]:
+                                 weight: int | None = None,
+                                 admin_state_up: bool | None = None,
+                                 backup: bool | None = None, monitor_address: str = "",
+                                 monitor_port: int = 0) -> dict[str, Any]:
     """
     Manage load balancer pool member operations.
     
@@ -566,7 +567,7 @@ def set_load_balancer_pool_member(action: str, pool_name_or_id: str, member_id: 
             
             return {
                 'success': True,
-                'message': f'Pool member creation accepted; check provisioning_status before use',
+                'message': 'Pool member creation accepted; check provisioning_status before use',
                 'member': {
                     'id': member.id,
                     'name': getattr(member, 'name', ''),
@@ -679,7 +680,7 @@ def set_load_balancer_pool_member(action: str, pool_name_or_id: str, member_id: 
             
             return {
                 'success': True,
-                'message': f'Pool member update accepted; check provisioning_status before use',
+                'message': 'Pool member update accepted; check provisioning_status before use',
                 'member': {
                     'id': updated_member.id,
                     'name': getattr(updated_member, 'name', ''),
@@ -702,6 +703,6 @@ def set_load_balancer_pool_member(action: str, pool_name_or_id: str, member_id: 
         logger.error(f"Failed to manage pool member: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage pool member: {str(e)}',
+            'message': f'Failed to manage pool member: {e!s}',
             'error': str(e)
         }

@@ -2,7 +2,7 @@
 
 import json
 from datetime import datetime
-from typing import Optional
+
 from ..mcp_main import (
     _read_action_error,
     conditional_tool,
@@ -21,7 +21,7 @@ async def set_load_balancer_pool(
     protocol: str = "",
     lb_algorithm: str = "",
     description: str = "",
-    admin_state_up: Optional[bool] = None,
+    admin_state_up: bool | None = None,
     tls_enabled: str = "",
     tls_container_ref: str = "",
     ca_tls_container_ref: str = "",
@@ -126,7 +126,7 @@ async def set_load_balancer_pool(
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage load balancer pool - {str(e)}"
+        error_msg = f"Error: Failed to manage load balancer pool - {e!s}"
         logger.error(error_msg)
         return json.dumps({
             "timestamp": datetime.now().isoformat(),

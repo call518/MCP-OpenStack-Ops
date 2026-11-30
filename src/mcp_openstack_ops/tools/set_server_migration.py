@@ -2,6 +2,7 @@
 
 import json
 from datetime import datetime
+
 from ..functions import set_server_migration as _set_server_migration
 from ..mcp_main import (
     _read_action_error,
@@ -83,7 +84,7 @@ async def set_server_migration(
         )
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage server migration - {str(e)}"
+        error_msg = f"Error: Failed to manage server migration - {e!s}"
         logger.error(error_msg)
         return json.dumps({
             "timestamp": datetime.now().isoformat(),

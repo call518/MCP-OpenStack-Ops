@@ -1,8 +1,9 @@
 """Tool implementation for set_routers."""
 
 import json
+
+from ..mcp_main import _is_modify_operation_allowed, conditional_tool
 from ..services.network import set_routers as _set_routers
-from ..mcp_main import conditional_tool, _is_modify_operation_allowed
 
 
 @conditional_tool

@@ -1,8 +1,9 @@
 """Tool implementation for set_volume_types."""
 
 import json
+
+from ..mcp_main import _is_modify_operation_allowed, conditional_tool
 from ..services.storage import set_volume_types as _set_volume_types
-from ..mcp_main import conditional_tool, _is_modify_operation_allowed
 
 
 @conditional_tool

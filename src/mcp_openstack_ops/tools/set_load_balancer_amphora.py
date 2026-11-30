@@ -2,6 +2,7 @@
 
 import json
 from datetime import datetime
+
 from ..functions import set_load_balancer_amphora as _set_load_balancer_amphora
 from ..mcp_main import (
     _is_modify_operation_allowed,
@@ -38,7 +39,7 @@ async def set_load_balancer_amphora(
         return json.dumps({
             'success': False,
             'message': f'Modify operations are not allowed in current environment for action: {action}',
-            'error': f'MODIFY_OPERATIONS_DISABLED'
+            'error': 'MODIFY_OPERATIONS_DISABLED'
         })
     
     try:
@@ -62,7 +63,7 @@ async def set_load_balancer_amphora(
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage amphora - {str(e)}"
+        error_msg = f"Error: Failed to manage amphora - {e!s}"
         logger.error(error_msg)
         return json.dumps({
             "timestamp": datetime.now().isoformat(),

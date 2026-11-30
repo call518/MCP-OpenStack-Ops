@@ -1,6 +1,6 @@
 """Tool implementation for set_server_group."""
 
-from typing import Optional
+
 from ..functions import set_server_group as _set_server_group
 from ..mcp_main import (
     _read_action_error,
@@ -16,8 +16,8 @@ READ_ACTIONS = {'list': 'get_server_groups', 'show': 'get_server_groups'}
 async def set_server_group(
     group_name: str,
     action: str,
-    policies: Optional[str] = None,
-    metadata: Optional[str] = None
+    policies: str | None = None,
+    metadata: str | None = None
 ) -> str:
     """
     Create or delete server groups. To list or show server groups with
@@ -61,6 +61,6 @@ async def set_server_group(
         )
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage server group - {str(e)}"
+        error_msg = f"Error: Failed to manage server group - {e!s}"
         logger.error(error_msg)
         return error_msg

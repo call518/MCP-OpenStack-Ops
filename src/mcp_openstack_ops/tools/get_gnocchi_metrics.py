@@ -1,6 +1,7 @@
 """Tool implementation for get_gnocchi_metrics."""
 
 import json
+
 from ..functions import get_gnocchi_metrics as _get_gnocchi_metrics
 from ..mcp_main import mcp
 

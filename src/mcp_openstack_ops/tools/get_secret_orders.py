@@ -1,8 +1,9 @@
 """Tool implementation for get_secret_orders."""
 
 import json
-from ..services.key_manager import get_secret_orders as _query
+
 from ..mcp_main import mcp
+from ..services.key_manager import get_secret_orders as _query
 
 
 @mcp.tool()

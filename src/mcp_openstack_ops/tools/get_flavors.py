@@ -2,6 +2,7 @@
 
 import json
 from datetime import datetime
+
 from ..functions import get_flavor_list as _get_flavor_list
 from ..mcp_main import (
     logger,
@@ -51,6 +52,6 @@ async def get_flavors(name_contains: str = "", accelerators_only: bool = False) 
                 "their accelerators are unknown")
         return json.dumps(result, indent=2, ensure_ascii=False)
     except Exception as e:
-        error_msg = f"Error: Failed to fetch flavors - {str(e)}"
+        error_msg = f"Error: Failed to fetch flavors - {e!s}"
         logger.error(error_msg)
         return error_msg

@@ -6,7 +6,8 @@ including creating, updating, deleting, and querying listeners.
 """
 
 import logging
-from typing import Dict, Any
+from typing import Any
+
 from ...connection import get_openstack_connection
 
 logger = logging.getLogger(__name__)
@@ -48,7 +49,7 @@ TLS_PREREQUISITE_HINT = (
 )
 
 
-def _tls_attrs(conn, kwargs) -> Dict[str, Any]:
+def _tls_attrs(conn, kwargs) -> dict[str, Any]:
     """Resolve TLS secret names to the Barbican hrefs Octavia expects."""
     from ..key_manager import resolve_secret_ref
     attrs = {}
@@ -61,7 +62,7 @@ def _tls_attrs(conn, kwargs) -> Dict[str, Any]:
     return attrs
 
 
-def _status_info(listener) -> Dict[str, Any]:
+def _status_info(listener) -> dict[str, Any]:
     """Octavia states; creation is asynchronous, so callers poll these."""
     return {
         'provisioning_status': getattr(listener, 'provisioning_status', None),
@@ -69,7 +70,7 @@ def _status_info(listener) -> Dict[str, Any]:
     }
 
 
-def _tls_info(listener) -> Dict[str, Any]:
+def _tls_info(listener) -> dict[str, Any]:
     return {
         'default_tls_container_ref': getattr(listener, 'default_tls_container_ref', None),
         'sni_container_refs': getattr(listener, 'sni_container_refs', None) or [],
@@ -84,7 +85,7 @@ def _with_tls_hint(message: str) -> str:
 
 
 
-def get_load_balancer_listeners(lb_name_or_id: str) -> Dict[str, Any]:
+def get_load_balancer_listeners(lb_name_or_id: str) -> dict[str, Any]:
     """
     Get listeners for a specific load balancer.
     
@@ -143,12 +144,12 @@ def get_load_balancer_listeners(lb_name_or_id: str) -> Dict[str, Any]:
         logger.error(f"Failed to get load balancer listeners: {e}")
         return {
             'success': False,
-            'message': f'Failed to get load balancer listeners: {str(e)}',
+            'message': f'Failed to get load balancer listeners: {e!s}',
             'error': str(e)
         }
 
 
-def set_load_balancer_listener(action: str, **kwargs) -> Dict[str, Any]:
+def set_load_balancer_listener(action: str, **kwargs) -> dict[str, Any]:
     """
     Comprehensive load balancer listener management operations.
     
@@ -351,7 +352,7 @@ def set_load_balancer_listener(action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to get listener statistics: {str(e)}'
+                    'message': f'Failed to get listener statistics: {e!s}'
                 }
         
         elif action == "show":
@@ -396,6 +397,6 @@ def set_load_balancer_listener(action: str, **kwargs) -> Dict[str, Any]:
         logger.error(f"Failed to manage listener: {e}")
         return {
             'success': False,
-            'message': _with_tls_hint(f'Failed to manage listener: {str(e)}'),
+            'message': _with_tls_hint(f'Failed to manage listener: {e!s}'),
             'error': str(e)
         }

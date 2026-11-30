@@ -9,7 +9,7 @@ import inspect
 import logging
 import os
 import re
-from typing import Dict, List, Any, Optional
+from typing import Any
 from urllib.parse import urlsplit
 
 # Configure logging
@@ -19,7 +19,7 @@ CINDER_UNAVAILABLE = 'Block Storage (Cinder) service is not available in this cl
 _URL_PATTERN = re.compile(r"https?://[^\s'\"<>]+")
 
 
-def _volume_port() -> Optional[int]:
+def _volume_port() -> int | None:
     from ..settings import endpoint_source
     try:
         if endpoint_source() == 'catalog':
@@ -78,7 +78,7 @@ def _is_block_storage_unavailable(exc: BaseException) -> bool:
     return False
 
 
-def block_storage_unavailable_message(exc: BaseException) -> Optional[str]:
+def block_storage_unavailable_message(exc: BaseException) -> str | None:
     """Return a clear message when ``exc`` means Cinder is unavailable.
 
     The original error text is kept, with endpoint URLs replaced so private
@@ -95,13 +95,13 @@ def _storage_error_text(exc: BaseException) -> str:
     return block_storage_unavailable_message(exc) or str(exc)
 
 
-def _storage_failure(message: str, exc: BaseException) -> Dict[str, Any]:
+def _storage_failure(message: str, exc: BaseException) -> dict[str, Any]:
     unavailable = block_storage_unavailable_message(exc)
     return {'success': False, 'message': unavailable or message,
             'error': unavailable or str(exc)}
 
 
-def _list_all_projects(list_resources: Any) -> List[Any]:
+def _list_all_projects(list_resources: Any) -> list[Any]:
     """List with all_projects=True, turning a policy denial into its message."""
     from ..connection import raise_if_cross_project_denied
     try:
@@ -118,7 +118,7 @@ PROJECT_ATTRIBUTE_HIDDEN = (
 
 
 def _cross_project_list(conn: Any, list_resources: Any, key: str,
-                        owners: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+                        owners: dict[str, str] | None = None) -> dict[str, Any]:
     """List across projects; rows carry project_name and the result a scope.
 
     Cinder shows a backup's or group's owner project only to administrators
@@ -137,7 +137,7 @@ def _cross_project_list(conn: Any, list_resources: Any, key: str,
     return {'success': True, key: rows, 'count': len(rows), 'scope': scope}
 
 
-def _group_owners(api: Any) -> Dict[str, str]:
+def _group_owners(api: Any) -> dict[str, str]:
     """Map group IDs to owner projects; Cinder returns them from 3.58 on."""
     try:
         response = api.get('/groups/detail?all_tenants=1', microversion='3.58',
@@ -150,7 +150,7 @@ def _group_owners(api: Any) -> Dict[str, str]:
         return {}
 
 
-def get_volume_list(all_projects: bool = False) -> List[Dict[str, Any]]:
+def get_volume_list(all_projects: bool = False) -> list[dict[str, Any]]:
     """
     Get list of volumes with detailed information for current project.
     
@@ -165,15 +165,18 @@ def get_volume_list(all_projects: bool = False) -> List[Dict[str, Any]]:
     try:
         # Import here to avoid circular imports
         from ..connection import (
-            get_current_project_id, get_openstack_connection, get_project_names,
-            require_cross_project_read, validate_resource_ownership,
+            get_current_project_id,
+            get_openstack_connection,
+            get_project_names,
+            require_cross_project_read,
+            validate_resource_ownership,
         )
         if all_projects:
             require_cross_project_read()
         conn = get_openstack_connection()
         current_project_id = get_current_project_id()
         volumes = []
-        project_names: Dict[str, str] = {}
+        project_names: dict[str, str] = {}
         if all_projects:
             listed = _list_all_projects(conn.volume.volumes)
             project_names = get_project_names(conn)
@@ -233,7 +236,7 @@ def get_volume_list(all_projects: bool = False) -> List[Dict[str, Any]]:
         raise RuntimeError("OpenStack resource query failed") from None
 
 
-def set_volume(volume_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_volume(volume_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage volumes (create, delete, extend, attach, detach, snapshot).
     
@@ -322,7 +325,10 @@ def set_volume(volume_name: str, action: str, **kwargs) -> Dict[str, Any]:
             
         elif action.lower() == 'delete':
             # Find the volume using secure project-scoped lookup
-            from ..connection import find_resource_by_name_or_id, get_openstack_connection
+            from ..connection import (
+                find_resource_by_name_or_id,
+                get_openstack_connection,
+            )
             conn = get_openstack_connection()
             
             volume = find_resource_by_name_or_id(
@@ -497,7 +503,7 @@ def set_volume(volume_name: str, action: str, **kwargs) -> Dict[str, Any]:
         }
 
 
-def _upload_volume_to_image(conn: Any, volume_name: str, **kwargs) -> Dict[str, Any]:
+def _upload_volume_to_image(conn: Any, volume_name: str, **kwargs) -> dict[str, Any]:
     """Ask Cinder to copy a project volume into a new Glance image.
 
     Cinder writes the data to Glance itself; no image bytes pass through this
@@ -530,7 +536,7 @@ def _upload_volume_to_image(conn: Any, volume_name: str, **kwargs) -> Dict[str, 
     try:
         upload = conn.volume.upload_volume_to_image(
             volume, image_name, force=force, **options)
-    except Exception as exc:  # noqa: BLE001 - explain Cinder's refusal, then report it
+    except Exception as exc:
         if not (force and volume.status == 'in-use'
                 and 'must be available' in str(exc)):
             raise
@@ -548,7 +554,7 @@ def _upload_volume_to_image(conn: Any, volume_name: str, **kwargs) -> Dict[str, 
         }
     image_id = upload.get('image_id')
 
-    image: Dict[str, Any] = {
+    image: dict[str, Any] = {
         'id': image_id, 'name': upload.get('image_name', image_name),
         'disk_format': upload.get('disk_format'),
         'container_format': upload.get('container_format'),
@@ -557,12 +563,12 @@ def _upload_volume_to_image(conn: Any, volume_name: str, **kwargs) -> Dict[str, 
     }
     try:
         image['status'] = conn.image.get_image(image_id).status
-    except Exception as exc:  # noqa: BLE001 - report the read failure, not a status
+    except Exception as exc:
         image['status'] = None
         image['status_error'] = str(exc)
     try:
         volume_status = conn.volume.get_volume(volume.id).status
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         volume_status = None
         image['volume_status_error'] = str(exc)
 
@@ -577,7 +583,7 @@ def _upload_volume_to_image(conn: Any, volume_name: str, **kwargs) -> Dict[str, 
     }
 
 
-def get_volume_types() -> List[Dict[str, Any]]:
+def get_volume_types() -> list[dict[str, Any]]:
     """
     Get list of volume types.
     
@@ -613,7 +619,7 @@ def get_volume_types() -> List[Dict[str, Any]]:
         raise
 
 
-def get_volume_snapshots(all_projects: bool = False) -> List[Dict[str, Any]]:
+def get_volume_snapshots(all_projects: bool = False) -> list[dict[str, Any]]:
     """
     Get list of volume snapshots for current project.
     
@@ -628,14 +634,16 @@ def get_volume_snapshots(all_projects: bool = False) -> List[Dict[str, Any]]:
     try:
         # Import here to avoid circular imports
         from ..connection import (
-            get_openstack_connection, get_project_names, require_cross_project_read,
+            get_openstack_connection,
+            get_project_names,
+            require_cross_project_read,
         )
         if all_projects:
             require_cross_project_read()
         conn = get_openstack_connection()
         current_project_id = conn.current_project_id
         snapshots = []
-        project_names: Dict[str, str] = {}
+        project_names: dict[str, str] = {}
         if all_projects:
             listed = _list_all_projects(conn.volume.snapshots)
             project_names = get_project_names(conn)
@@ -675,7 +683,7 @@ def get_volume_snapshots(all_projects: bool = False) -> List[Dict[str, Any]]:
         raise RuntimeError("OpenStack resource query failed") from None
 
 
-def set_snapshot(snapshot_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_snapshot(snapshot_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage volume snapshots (create, delete, restore).
     
@@ -832,7 +840,7 @@ def _restore_backup(api, backup, volume_id, name):
     return api.restore_backup(backup, **{target: volume_id}, name=name)
 
 
-def set_volume_backups(action: str, backup_name: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def set_volume_backups(action: str, backup_name: str | None = None, **kwargs) -> dict[str, Any]:
     """List, create, show, delete or restore real Cinder backups."""
     from ..connection import CrossProjectReadError, get_openstack_connection
 
@@ -877,7 +885,7 @@ def set_volume_backups(action: str, backup_name: Optional[str] = None, **kwargs)
         return _storage_failure('Backup operation failed', exc)
 
 
-def set_volume_groups(action: str, group_name: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def set_volume_groups(action: str, group_name: str | None = None, **kwargs) -> dict[str, Any]:
     """List, create, show or delete Cinder generic volume groups (API >= 3.13)."""
     from ..connection import CrossProjectReadError, get_openstack_connection
 
@@ -928,9 +936,10 @@ def set_volume_groups(action: str, group_name: Optional[str] = None, **kwargs) -
         return _storage_failure('Volume group operation failed', exc)
 
 
-def set_volume_qos(action: str, qos_name: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def set_volume_qos(action: str, qos_name: str | None = None, **kwargs) -> dict[str, Any]:
     """Manage Cinder QoS specifications through its authenticated REST proxy."""
     from urllib.parse import quote
+
     from ..connection import get_openstack_connection
 
     try:
@@ -1044,7 +1053,7 @@ def set_volume_qos(action: str, qos_name: Optional[str] = None, **kwargs) -> Dic
         return _storage_failure('Volume QoS operation failed', exc)
 
 
-def get_server_volumes(instance_name: str) -> List[Dict[str, Any]]:
+def get_server_volumes(instance_name: str) -> list[dict[str, Any]]:
     """
     Get volumes attached to a specific server/instance.
     
@@ -1131,7 +1140,7 @@ def get_server_volumes(instance_name: str) -> List[Dict[str, Any]]:
         return [{'error': _storage_error_text(e), 'instance_name': instance_name}]
 
 
-def set_server_volume(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_server_volume(instance_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage server volume attachments (attach, detach, list).
     
@@ -1146,7 +1155,8 @@ def set_server_volume(instance_name: str, action: str, **kwargs) -> Dict[str, An
     try:
         # Import here to avoid circular imports
         from ..connection import (
-            get_openstack_connection, find_resource_by_name_or_id,
+            find_resource_by_name_or_id,
+            get_openstack_connection,
         )
         conn = get_openstack_connection()
         
@@ -1224,7 +1234,7 @@ def set_server_volume(instance_name: str, action: str, **kwargs) -> Dict[str, An
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to attach volume: {str(e)}'
+                    'message': f'Failed to attach volume: {e!s}'
                 }
                 
         elif action.lower() == 'detach':
@@ -1271,7 +1281,7 @@ def set_server_volume(instance_name: str, action: str, **kwargs) -> Dict[str, An
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to detach volume: {str(e)}'
+                    'message': f'Failed to detach volume: {e!s}'
                 }
                 
         else:
@@ -1289,7 +1299,7 @@ def set_server_volume(instance_name: str, action: str, **kwargs) -> Dict[str, An
             'error': error
         }
 
-def set_volume_types(action: str, type_name: str, description: str = '') -> Dict[str,
+def set_volume_types(action: str, type_name: str, description: str = '') -> dict[str,
     Any]:
     """Create or delete volume types; requires the cloud's administrative policy."""
     from ..connection import get_openstack_connection
@@ -1308,7 +1318,7 @@ def set_volume_types(action: str, type_name: str, description: str = '') -> Dict
         return _storage_failure('Volume type operation failed', exc)
 
 
-def get_volume_transfers() -> Dict[str, Any]:
+def get_volume_transfers() -> dict[str, Any]:
     """List transfer requests visible in the authenticated Cinder project."""
     from ..connection import get_openstack_connection
 

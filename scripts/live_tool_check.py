@@ -34,15 +34,16 @@ request is not reported as a completed operation.
 from __future__ import annotations
 
 import argparse
-import re
 import asyncio
 import json
 import os
+import re
 import sys
 import time
 import traceback
+from collections.abc import Callable
 from datetime import date, timedelta
-from typing import Any, Callable, Optional
+from typing import Any
 
 RESULTS: list[dict[str, Any]] = []
 CREATED_FIPS: list[str] = []
@@ -142,7 +143,7 @@ class Runner:
         self.tools: set[str] = set()
         self.absent: set[str] = set()
 
-    def required_service(self, tool: str) -> Optional[str]:
+    def required_service(self, tool: str) -> str | None:
         for prefix, service in OPTIONAL_SERVICE_PREFIXES.items():
             if tool.startswith(prefix):
                 return service
@@ -150,7 +151,7 @@ class Runner:
             return 'block-storage'
         return None
 
-    async def call(self, tool: str, params: Optional[dict] = None, *, expect: str = 'ok',
+    async def call(self, tool: str, params: dict | None = None, *, expect: str = 'ok',
                    note: str = '', kind: str = 'read') -> str:
         params = params or {}
         start = time.monotonic()

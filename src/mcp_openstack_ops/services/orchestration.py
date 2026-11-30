@@ -5,7 +5,7 @@ This module contains functions for managing Heat stacks and orchestration operat
 """
 
 import logging
-from typing import Dict, List, Any
+from typing import Any
 from urllib.parse import urlsplit
 
 # Configure logging
@@ -40,7 +40,7 @@ def _find_owned_heat_stack(conn: Any, name_or_id: str) -> Any:
     return None
 
 
-def _heat_stack_project(stack: Dict[str, Any]) -> Any:
+def _heat_stack_project(stack: dict[str, Any]) -> Any:
     """Owner project of a raw Heat stack: the field, else its self link."""
     if stack.get('project'):
         return stack['project']
@@ -53,14 +53,16 @@ def _heat_stack_project(stack: Dict[str, Any]) -> Any:
     return None
 
 
-def _get_global_heat_stacks() -> List[Dict[str, Any]]:
+def _get_global_heat_stacks() -> list[dict[str, Any]]:
     """List stacks of every project with Heat's global_tenant query.
 
     The SDK has no parameter for it. Heat's stacks:global_index policy decides
     access and defaults to deny_everybody, so a denial is the usual result.
     """
     from ..connection import (
-        get_openstack_connection, get_project_names, raise_if_cross_project_denied,
+        get_openstack_connection,
+        get_project_names,
+        raise_if_cross_project_denied,
         require_cross_project_read,
     )
     require_cross_project_read()
@@ -92,7 +94,7 @@ def _get_global_heat_stacks() -> List[Dict[str, Any]]:
     return stacks
 
 
-def get_heat_stacks(all_projects: bool = False) -> List[Dict[str, Any]]:
+def get_heat_stacks(all_projects: bool = False) -> list[dict[str, Any]]:
     """
     Get list of Heat stacks for current project.
 
@@ -143,7 +145,7 @@ def get_heat_stacks(all_projects: bool = False) -> List[Dict[str, Any]]:
         raise
 
 
-def _heat_stack_body(kwargs: Dict[str, Any]) -> Dict[str, Any]:
+def _heat_stack_body(kwargs: dict[str, Any]) -> dict[str, Any]:
     """Optional Heat stack fields that the caller supplied."""
     body = {}
     for key in ('template', 'parameters', 'files', 'environment', 'timeout_mins'):
@@ -152,7 +154,7 @@ def _heat_stack_body(kwargs: Dict[str, Any]) -> Dict[str, Any]:
     return body
 
 
-def set_heat_stack(stack_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_heat_stack(stack_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage Heat stacks (create, delete, update, validate).
 
@@ -275,12 +277,12 @@ def set_heat_stack(stack_name: str, action: str, **kwargs) -> Dict[str, Any]:
         logger.error(f"Failed to manage stack: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage stack: {str(e)}',
+            'message': f'Failed to manage stack: {e!s}',
             'error': str(e)
         }
 
 def get_heat_stack_details(stack_name: str, section: str = 'resources',
-                           nested_depth: int = 0) -> Dict[str, Any]:
+                           nested_depth: int = 0) -> dict[str, Any]:
     """Read resources, events, the template or resolved outputs for a Heat stack.
 
     nested_depth includes resources or events of nested stacks that deep.
@@ -304,6 +306,7 @@ def get_heat_stack_details(stack_name: str, section: str = 'resources',
             # openstacksdk's Resource has no nested_depth query parameter and
             # drops it, so read the Heat API directly.
             from urllib.parse import quote
+
             from openstack.orchestration.v1.resource import Resource
             path = '/stacks/' + quote(stack.name, safe='') + '/' + quote(stack.id,
                 safe='') + '/resources'

@@ -1,8 +1,9 @@
 """Tool implementation for get_secret_containers."""
 
 import json
-from ..services.key_manager import get_secret_containers as _query
+
 from ..mcp_main import mcp
+from ..services.key_manager import get_secret_containers as _query
 
 
 @mcp.tool()

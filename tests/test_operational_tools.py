@@ -34,8 +34,15 @@ from openstack.orchestration.v1._proxy import Proxy as HeatProxy
 from openstack.orchestration.v1.stack import Stack
 
 from mcp_openstack_ops import connection, functions
-from mcp_openstack_ops.services import alarms, identity, image, monitoring, network
-from mcp_openstack_ops.services import orchestration, storage
+from mcp_openstack_ops.services import (
+    alarms,
+    identity,
+    image,
+    monitoring,
+    network,
+    orchestration,
+    storage,
+)
 
 
 @pytest.fixture

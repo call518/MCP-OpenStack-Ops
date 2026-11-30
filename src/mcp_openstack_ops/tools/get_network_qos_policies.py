@@ -1,8 +1,9 @@
 """Tool implementation for get_network_qos_policies."""
 
 import json
-from ..services.network import set_network_qos_policies as _query
+
 from ..mcp_main import mcp
+from ..services.network import set_network_qos_policies as _query
 
 
 @mcp.tool()

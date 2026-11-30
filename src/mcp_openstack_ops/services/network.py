@@ -7,7 +7,7 @@ security groups, floating IPs, and other networking components.
 
 import logging
 from ipaddress import ip_address, ip_network
-from typing import Dict, List, Any, Optional
+from typing import Any
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ def _can_read_network_subnet(subnet: Any, network: Any, project_id: str) -> bool
     )
 
 
-def _label_project_rows(conn: Any, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _label_project_rows(conn: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Give cross-project rows a real owner ID (or None) and the project name."""
     from ..connection import get_project_names
     names = get_project_names(conn)
@@ -40,7 +40,7 @@ def _label_project_rows(conn: Any, rows: List[Dict[str, Any]]) -> List[Dict[str,
     return rows
 
 
-def get_network_details(network_name: str = "all", all_projects: bool = False) -> List[Dict[str, Any]]:
+def get_network_details(network_name: str = "all", all_projects: bool = False) -> list[dict[str, Any]]:
     """
     Get detailed information about networks in current project.
 
@@ -57,7 +57,11 @@ def get_network_details(network_name: str = "all", all_projects: bool = False) -
         require_cross_project_read()
     try:
         # Import here to avoid circular imports
-        from ..connection import get_openstack_connection, get_current_project_id, validate_resource_ownership
+        from ..connection import (
+            get_current_project_id,
+            get_openstack_connection,
+            validate_resource_ownership,
+        )
         conn = get_openstack_connection()
         current_project_id = get_current_project_id()
         
@@ -166,7 +170,7 @@ def get_network_details(network_name: str = "all", all_projects: bool = False) -
         raise RuntimeError("OpenStack resource query failed") from None
 
 
-def set_networks(action: str, network_name: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def set_networks(action: str, network_name: str | None = None, **kwargs) -> dict[str, Any]:
     """
     Manage networks (create, delete, update, list).
     
@@ -232,7 +236,10 @@ def set_networks(action: str, network_name: Optional[str] = None, **kwargs) -> D
                 }
             
             # Find the network using secure project-scoped lookup
-            from ..connection import find_resource_by_name_or_id, get_openstack_connection
+            from ..connection import (
+                find_resource_by_name_or_id,
+                get_openstack_connection,
+            )
             conn = get_openstack_connection()
             
             network = find_resource_by_name_or_id(
@@ -316,11 +323,11 @@ def set_networks(action: str, network_name: Optional[str] = None, **kwargs) -> D
         logger.error(f"Network management failed: {e}")
         return {
             'success': False,
-            'message': f'Network management failed: {str(e)}'
+            'message': f'Network management failed: {e!s}'
         }
 
 
-def get_security_groups(all_projects: bool = False) -> List[Dict[str, Any]]:
+def get_security_groups(all_projects: bool = False) -> list[dict[str, Any]]:
     """
     Get list of security groups with rules for current project.
 
@@ -383,7 +390,7 @@ def get_security_groups(all_projects: bool = False) -> List[Dict[str, Any]]:
         raise
 
 
-def get_floating_ips(all_projects: bool = False) -> List[Dict[str, Any]]:
+def get_floating_ips(all_projects: bool = False) -> list[dict[str, Any]]:
     """
     Get list of floating IPs for current project.
 
@@ -434,7 +441,7 @@ def get_floating_ips(all_projects: bool = False) -> List[Dict[str, Any]]:
         raise
 
 
-def set_floating_ip(action: str, **kwargs) -> Dict[str, Any]:
+def set_floating_ip(action: str, **kwargs) -> dict[str, Any]:
     """
     Manage floating IPs (allocate, release, associate, disassociate).
     
@@ -506,7 +513,7 @@ def set_floating_ip(action: str, **kwargs) -> Dict[str, Any]:
             
             return {
                 'success': True,
-                'message': f'Floating IP allocated successfully',
+                'message': 'Floating IP allocated successfully',
                 'floating_ip': {
                     'id': fip.id,
                     'floating_ip_address': getattr(fip, 'floating_ip_address', 'unknown'),
@@ -786,12 +793,12 @@ def set_floating_ip(action: str, **kwargs) -> Dict[str, Any]:
         logger.error(f"Failed to manage floating IP: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage floating IP: {str(e)}',
+            'message': f'Failed to manage floating IP: {e!s}',
             'error': str(e)
         }
 
 
-def get_floating_ip_pools() -> List[Dict[str, Any]]:
+def get_floating_ip_pools() -> list[dict[str, Any]]:
     """
     Get list of floating IP pools (external networks).
     
@@ -850,8 +857,8 @@ def get_floating_ip_pools() -> List[Dict[str, Any]]:
         raise
 
 
-def _find_port_forwarding_fip(conn: Any, floating_ip_id: Optional[str],
-                              floating_ip_address: Optional[str]):
+def _find_port_forwarding_fip(conn: Any, floating_ip_id: str | None,
+                              floating_ip_address: str | None):
     """Return the current project's floating IP given by ID or address, or None."""
     project_id = conn.current_project_id
     for fip in conn.network.ips(project_id=project_id):
@@ -864,7 +871,7 @@ def _find_port_forwarding_fip(conn: Any, floating_ip_id: Optional[str],
     return None
 
 
-def set_floating_ip_port_forwarding(action: str, **kwargs) -> Dict[str, Any]:
+def set_floating_ip_port_forwarding(action: str, **kwargs) -> dict[str, Any]:
     """
     Manage floating IP port forwarding rules.
 
@@ -967,7 +974,7 @@ def set_floating_ip_port_forwarding(action: str, **kwargs) -> Dict[str, Any]:
                 )
                 return {
                     'success': True,
-                    'message': f'Port forwarding rule created successfully',
+                    'message': 'Port forwarding rule created successfully',
                     'port_forwarding': {
                         'id': pf.id,
                         'protocol': getattr(pf, 'protocol', protocol),
@@ -979,7 +986,7 @@ def set_floating_ip_port_forwarding(action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to create port forwarding rule: {str(e)}',
+                    'message': f'Failed to create port forwarding rule: {e!s}',
                     'note': 'Port forwarding may not be supported in this OpenStack deployment'
                 }
                 
@@ -992,12 +999,12 @@ def set_floating_ip_port_forwarding(action: str, **kwargs) -> Dict[str, Any]:
                 )
                 return {
                     'success': True,
-                    'message': f'Port forwarding rule deleted successfully'
+                    'message': 'Port forwarding rule deleted successfully'
                 }
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to delete port forwarding rule: {str(e)}'
+                    'message': f'Failed to delete port forwarding rule: {e!s}'
                 }
                 
         elif action == 'show':
@@ -1025,7 +1032,7 @@ def set_floating_ip_port_forwarding(action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to get port forwarding rule: {str(e)}'
+                    'message': f'Failed to get port forwarding rule: {e!s}'
                 }
                 
         else:  # set
@@ -1057,7 +1064,7 @@ def set_floating_ip_port_forwarding(action: str, **kwargs) -> Dict[str, Any]:
                 )
                 return {
                     'success': True,
-                    'message': f'Port forwarding rule updated successfully',
+                    'message': 'Port forwarding rule updated successfully',
                     'port_forwarding': {
                         'id': pf.id,
                         'protocol': getattr(pf, 'protocol', 'unknown'),
@@ -1069,18 +1076,18 @@ def set_floating_ip_port_forwarding(action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to update port forwarding rule: {str(e)}'
+                    'message': f'Failed to update port forwarding rule: {e!s}'
                 }
 
     except Exception as e:
         logger.error(f"Port forwarding management failed: {e}")
         return {
             'success': False,
-            'message': f'Port forwarding management failed: {str(e)}'
+            'message': f'Port forwarding management failed: {e!s}'
         }
 
 
-def get_routers(all_projects: bool = False) -> List[Dict[str, Any]]:
+def get_routers(all_projects: bool = False) -> list[dict[str, Any]]:
     """
     Get list of routers with detailed information for current project.
 
@@ -1153,7 +1160,7 @@ def get_routers(all_projects: bool = False) -> List[Dict[str, Any]]:
         raise RuntimeError("OpenStack resource query failed") from None
 
 
-def set_network_ports(action: str, port_name: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def set_network_ports(action: str, port_name: str | None = None, **kwargs) -> dict[str, Any]:
     """
     Manage network ports.
     
@@ -1324,12 +1331,12 @@ def set_network_ports(action: str, port_name: Optional[str] = None, **kwargs) ->
         logger.error(f"Failed to manage network port: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage network port: {str(e)}',
+            'message': f'Failed to manage network port: {e!s}',
             'error': str(e)
         }
 
 
-def set_subnets(action: str, subnet_name: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def set_subnets(action: str, subnet_name: str | None = None, **kwargs) -> dict[str, Any]:
     """
     Manage network subnets.
     
@@ -1529,7 +1536,7 @@ def set_subnets(action: str, subnet_name: Optional[str] = None, **kwargs) -> Dic
         logger.error(f"Failed to manage subnet: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage subnet: {str(e)}',
+            'message': f'Failed to manage subnet: {e!s}',
             'error': str(e)
         }
 
@@ -1589,7 +1596,7 @@ def _target_qos_policy_id(conn: Any, target_type: str, target_id: str):
 
 
 def _set_target_qos_policy(conn: Any, target_type: str, resource: Any,
-                           policy_id: Optional[str]) -> None:
+                           policy_id: str | None) -> None:
     """Set or clear a target's QoS policy; None clears it."""
     if target_type == 'router':
         gateway = resource.external_gateway_info or {}
@@ -1626,7 +1633,7 @@ def find_usable_qos_policy(conn: Any, name_or_id: str):
     return _match_one(owned + foreign_shared, name_or_id, 'QoS policy')
 
 
-def _validated_rule_values(rule_type: str, values: Any) -> Dict[str, Any]:
+def _validated_rule_values(rule_type: str, values: Any) -> dict[str, Any]:
     """Reject rule fields that the rule type does not define."""
     if not isinstance(values, dict) or not values:
         raise ValueError('rule must be a non-empty JSON object')
@@ -1638,10 +1645,10 @@ def _validated_rule_values(rule_type: str, values: Any) -> Dict[str, Any]:
     return values
 
 
-def _policy_result(conn: Any, policy: Any, project_id: str) -> Dict[str, Any]:
+def _policy_result(conn: Any, policy: Any, project_id: str) -> dict[str, Any]:
     """Return the policy re-read from Neutron with ownership and share flags."""
     current = conn.network.get_qos_policy(policy.id)
-    result: Dict[str, Any] = {
+    result: dict[str, Any] = {
         'success': True, 'policy': current.to_dict(),
         'owned': current.project_id == project_id,
     }
@@ -1651,8 +1658,8 @@ def _policy_result(conn: Any, policy: Any, project_id: str) -> Dict[str, Any]:
 
 
 def set_network_qos_policies(
-    action: str, policy_name: Optional[str] = None, **kwargs
-) -> Dict[str, Any]:
+    action: str, policy_name: str | None = None, **kwargs
+) -> dict[str, Any]:
     """Manage Neutron QoS policies, their rules and their attachments.
 
     Policies and rules are changed only when owned by the current project.
@@ -1706,7 +1713,7 @@ def set_network_qos_policies(
             conn.network.delete_qos_policy(policy, ignore_missing=False)
             return {'success': True, 'message': 'QoS policy deletion accepted'}
         if action == 'update':
-            changes: Dict[str, Any] = {}
+            changes: dict[str, Any] = {}
             for key in ('new_name', 'description'):
                 if kwargs.get(key) is not None:
                     changes['name' if key == 'new_name' else key] = kwargs[key]
@@ -1777,8 +1784,8 @@ def set_network_qos_policies(
 
 
 def set_network_agents(
-    action: str, agent_id: Optional[str] = None, **kwargs
-) -> Dict[str, Any]:
+    action: str, agent_id: str | None = None, **kwargs
+) -> dict[str, Any]:
     """List or change Neutron agent administrative state; cloud-wide/admin API."""
     from ..connection import get_openstack_connection
 
@@ -1816,7 +1823,7 @@ def _find_owned_network_resource(resources, name_or_id: str, project_id: str):
 
 def set_routers(
     action: str, router_name: str, description: str = ''
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Create or delete a project-owned router without changing interfaces."""
     from ..connection import get_openstack_connection
 
@@ -1840,7 +1847,7 @@ def set_routers(
 
 def set_security_groups(
     action: str, group_name: str, description: str = ''
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Create or delete a project-owned Neutron security group."""
     from ..connection import get_openstack_connection
 
@@ -1868,13 +1875,13 @@ def set_security_group_rules(
     rule_id: str = '',
     direction: str = 'ingress',
     protocol: str = '',
-    port_range_min: Optional[int] = None,
-    port_range_max: Optional[int] = None,
+    port_range_min: int | None = None,
+    port_range_max: int | None = None,
     remote_ip_prefix: str = '',
     remote_group: str = '',
     ether_type: str = 'IPv4',
     description: str = '',
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Create or delete a rule on a project-owned security group."""
     from ..connection import get_openstack_connection
 
@@ -1937,9 +1944,7 @@ def set_security_group_rules(
         }
         if protocol in {'any', 'all'}:
             normalized_protocol = None
-        elif protocol.isdigit() and 0 <= int(protocol) <= 255:
-            normalized_protocol = protocol
-        elif protocol in named_protocols:
+        elif protocol.isdigit() and 0 <= int(protocol) <= 255 or protocol in named_protocols:
             normalized_protocol = protocol
         else:
             raise ValueError(
@@ -1957,7 +1962,7 @@ def set_security_group_rules(
                 'Provide exactly one of remote_ip_prefix or remote_group'
             )
 
-        attrs: Dict[str, Any] = {
+        attrs: dict[str, Any] = {
             'security_group_id': group.id,
             'direction': direction,
             'protocol': normalized_protocol,

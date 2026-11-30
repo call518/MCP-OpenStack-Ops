@@ -24,9 +24,9 @@ from openstack.network.v2.router import Router
 from openstack.network.v2.security_group import SecurityGroup
 from openstack.network.v2.subnet import Subnet
 
+import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools before importing tool modules.
 from mcp_openstack_ops import connection
 from mcp_openstack_ops.services import network, storage
-import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools before importing tool modules.
 
 CINDER = 'Block Storage (Cinder) service is not available in this cloud'
 SDK49 = "'NoneType' object has no attribute 'api_version'"

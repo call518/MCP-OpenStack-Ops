@@ -6,14 +6,14 @@ getting usage statistics, quotas, and availability information.
 """
 
 import logging
-from typing import Dict, Any
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 # Configure logging
 logger = logging.getLogger(__name__)
 
 
-def get_resource_monitoring() -> Dict[str, Any]:
+def get_resource_monitoring() -> dict[str, Any]:
     """
     Get comprehensive resource monitoring information for current project.
     
@@ -232,9 +232,10 @@ def get_resource_monitoring() -> Dict[str, Any]:
         }
 
 
-def _get_period_compute_usage(conn, start: datetime, end: datetime) -> Dict[str, Any]:
+def _get_period_compute_usage(conn, start: datetime, end: datetime) -> dict[str, Any]:
     """Merge Nova 2.40 usage pages without following arbitrary next-link URLs."""
     from urllib.parse import quote
+
     from openstack.compute.v2.usage import Usage
 
     project_id = conn.current_project_id
@@ -275,7 +276,7 @@ def _get_period_compute_usage(conn, start: datetime, end: datetime) -> Dict[str,
         params['marker'] = ids[-1]
 
 
-def get_usage_statistics(start_date: str = "", end_date: str = "") -> Dict[str, Any]:
+def get_usage_statistics(start_date: str = "", end_date: str = "") -> dict[str, Any]:
     """
     Get usage statistics for the current project.
     
@@ -292,7 +293,7 @@ def get_usage_statistics(start_date: str = "", end_date: str = "") -> Dict[str, 
         conn = get_openstack_connection()
         
         # Date-only bounds are UTC midnight; the end boundary is exclusive.
-        today = datetime.now(timezone.utc).date()
+        today = datetime.now(UTC).date()
         start = (
             datetime.strptime(start_date, '%Y-%m-%d') if start_date
             else datetime.combine(today - timedelta(days=30), datetime.min.time())
@@ -315,7 +316,7 @@ def get_usage_statistics(start_date: str = "", end_date: str = "") -> Dict[str, 
             'project_id': conn.current_project_id,
             'period_compute': period_usage,
             'period_compute_source': 'nova_simple_tenant_usage',
-            'snapshot_timestamp': datetime.now(timezone.utc).isoformat(),
+            'snapshot_timestamp': datetime.now(UTC).isoformat(),
             'snapshot_fields': ['compute', 'network', 'storage'],
             'note': 'Current snapshots are separate from period compute '
                 'allocation-hours; these are not utilization samples or monetary '
@@ -456,7 +457,7 @@ def get_usage_statistics(start_date: str = "", end_date: str = "") -> Dict[str, 
         }
 
 
-def _usage_percent(limits: Dict[str, Any], usage: Dict[str, Any]) -> Dict[str, Any]:
+def _usage_percent(limits: dict[str, Any], usage: dict[str, Any]) -> dict[str, Any]:
     """Percent of each limit in use.
 
     Null when the limit is unlimited (-1), zero or missing, or the usage is
@@ -472,7 +473,7 @@ def _usage_percent(limits: Dict[str, Any], usage: Dict[str, Any]) -> Dict[str, A
     return percent
 
 
-def get_quota(project_name: str = "") -> Dict[str, Any]:
+def get_quota(project_name: str = "") -> dict[str, Any]:
     """
     Get quota information for a project.
     
@@ -677,7 +678,7 @@ def get_quota(project_name: str = "") -> Dict[str, Any]:
         }
 
 
-def _hypervisor_capacity(hypervisor: Any) -> Dict[str, Any]:
+def _hypervisor_capacity(hypervisor: Any) -> dict[str, Any]:
     """Preserve unknown capacity and SDK field aliases without inventing zeros."""
     data = hypervisor.to_dict()
     aliases = {
@@ -695,7 +696,7 @@ def _hypervisor_capacity(hypervisor: Any) -> Dict[str, Any]:
     }
 
 
-def get_hypervisor_details(hypervisor_name: str = "all") -> Dict[str, Any]:
+def get_hypervisor_details(hypervisor_name: str = "all") -> dict[str, Any]:
     """
     Get details about hypervisors.
     
@@ -820,7 +821,7 @@ def get_hypervisor_details(hypervisor_name: str = "all") -> Dict[str, Any]:
         }
 
 
-def get_availability_zones() -> Dict[str, Any]:
+def get_availability_zones() -> dict[str, Any]:
     """
     Get availability zones information.
     
@@ -887,7 +888,7 @@ def get_availability_zones() -> Dict[str, Any]:
         }
 
 
-def set_quota(project_name: str, service: str, **kwargs) -> Dict[str, Any]:
+def set_quota(project_name: str, service: str, **kwargs) -> dict[str, Any]:
     """
     Set quota for a project.
     

@@ -6,12 +6,13 @@ from datetime import datetime
 from fastmcp.exceptions import ToolError
 
 from ..connection import CrossProjectReadError, cross_project_items_scope
-from ..services.storage import CINDER_UNAVAILABLE
 from ..functions import get_volume_snapshots as _get_volume_snapshots
 from ..mcp_main import (
     logger,
     mcp,
 )
+from ..services.storage import CINDER_UNAVAILABLE
+
 
 @mcp.tool()
 async def get_volume_snapshots(all_projects: bool = False) -> str:

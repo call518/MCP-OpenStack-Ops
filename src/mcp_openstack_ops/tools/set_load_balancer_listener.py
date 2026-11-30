@@ -2,7 +2,7 @@
 
 import json
 from datetime import datetime
-from typing import Optional
+
 from ..functions import set_load_balancer_listener as _set_load_balancer_listener
 from ..mcp_main import (
     _is_modify_operation_allowed,
@@ -25,7 +25,7 @@ async def set_load_balancer_listener(
     protocol: str = "",
     protocol_port: int = 0,
     description: str = "",
-    admin_state_up: Optional[bool] = None,
+    admin_state_up: bool | None = None,
     connection_limit: int = 0,
     default_pool_id: str = "",
     default_tls_container_ref: str = "",
@@ -85,7 +85,7 @@ async def set_load_balancer_listener(
         return json.dumps({
             'success': False,
             'message': f'Modify operations are not allowed in current environment for action: {action}',
-            'error': f'MODIFY_OPERATIONS_DISABLED'
+            'error': 'MODIFY_OPERATIONS_DISABLED'
         })
     
     try:
@@ -120,7 +120,7 @@ async def set_load_balancer_listener(
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage load balancer listener - {str(e)}"
+        error_msg = f"Error: Failed to manage load balancer listener - {e!s}"
         logger.error(error_msg)
         return json.dumps({
             "timestamp": datetime.now().isoformat(),

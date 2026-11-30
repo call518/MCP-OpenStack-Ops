@@ -6,14 +6,14 @@ server events, and other compute-related components.
 """
 
 import logging
-from typing import Dict, List, Any, Optional
+from typing import Any
 
 # Configure logging
 logger = logging.getLogger(__name__)
 
 
 def _get_server_image(conn: Any, server: Any, *,
-                      check_ownership: bool = True) -> Dict[str, str]:
+                      check_ownership: bool = True) -> dict[str, str]:
     """Resolve image references, including volume-backed instance provenance.
 
     ``check_ownership`` is False for cross-project reads, where the boot volume
@@ -63,7 +63,7 @@ def _get_server_image(conn: Any, server: Any, *,
     return info
 
 
-def _server_flavor_info(conn: Any, server: Any, cache: Dict[str, Any]) -> Dict[str, Any]:
+def _server_flavor_info(conn: Any, server: Any, cache: dict[str, Any]) -> dict[str, Any]:
     """Describe a server's flavor without reporting unknown sizes as zero.
 
     From compute microversion 2.47 the server embeds the flavor's name and
@@ -110,15 +110,15 @@ def _server_boot_source(server: Any) -> str:
 
 
 def get_instance_details(
-    instance_names: Optional[List[str]] = None,
+    instance_names: list[str] | None = None,
     limit: int = 50,
     offset: int = 0,
     include_all: bool = False,
     *,
     enrich_images: bool = True,
-    status_filter: Optional[str] = None,
+    status_filter: str | None = None,
     all_projects: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Get detailed information about OpenStack instances with pagination support.
     
@@ -137,9 +137,13 @@ def get_instance_details(
     try:
         # Import here to avoid circular imports
         from ..connection import (
-            cross_project_scope, get_current_project_id, get_openstack_connection,
-            get_project_names, raise_if_cross_project_denied,
-            require_cross_project_read, validate_resource_ownership,
+            cross_project_scope,
+            get_current_project_id,
+            get_openstack_connection,
+            get_project_names,
+            raise_if_cross_project_denied,
+            require_cross_project_read,
+            validate_resource_ownership,
         )
         if all_projects:
             require_cross_project_read()
@@ -148,10 +152,8 @@ def get_instance_details(
         # Validate and sanitize inputs
         from ..settings import list_max_limit
         limit = min(limit, list_max_limit())
-        if limit < 1:
-            limit = 1
-        if offset < 0:
-            offset = 0
+        limit = max(limit, 1)
+        offset = max(offset, 0)
         
         instances = []
         
@@ -167,7 +169,7 @@ def get_instance_details(
             raise
         
         current_project_id = get_current_project_id()
-        project_names: Dict[str, str] = {}
+        project_names: dict[str, str] = {}
         if all_projects:
             # OpenStack policy already decided which projects are visible.
             project_names = get_project_names(conn)
@@ -205,7 +207,7 @@ def get_instance_details(
         else:
             paginated_servers = all_servers[offset:offset + limit]
         
-        flavor_cache: Dict[str, Any] = {}
+        flavor_cache: dict[str, Any] = {}
         for server in paginated_servers:
             try:
                 flavor_info = _server_flavor_info(conn, server, flavor_cache)
@@ -300,7 +302,7 @@ def get_instance_details(
                     'id': server.id,
                     'name': getattr(server, 'name', 'unnamed'),
                     'status': 'error',
-                    'error': f'Failed to get details: {str(e)}'
+                    'error': f'Failed to get details: {e!s}'
                 })
         
         # Pagination metadata
@@ -346,7 +348,7 @@ def get_instance_details(
         return failure
 
 
-def get_instance_by_name(instance_name: str) -> Optional[Dict[str, Any]]:
+def get_instance_by_name(instance_name: str) -> dict[str, Any] | None:
     """
     Get a single instance by name.
     
@@ -365,7 +367,7 @@ def get_instance_by_name(instance_name: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def get_instance_by_id(instance_id: str) -> Optional[Dict[str, Any]]:
+def get_instance_by_id(instance_id: str) -> dict[str, Any] | None:
     """
     Get a single instance by ID.
     
@@ -384,7 +386,7 @@ def get_instance_by_id(instance_id: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def _raise_cross_project_failure(result: Dict[str, Any]) -> None:
+def _raise_cross_project_failure(result: dict[str, Any]) -> None:
     """Re-raise a disabled or denied cross-project read with its message."""
     if result.get('error_type') == 'cross_project':
         from ..connection import CrossProjectReadError
@@ -393,7 +395,7 @@ def _raise_cross_project_failure(result: Dict[str, Any]) -> None:
 
 def search_instances(
     search_term: str,
-    search_fields: Optional[List[str]] = None,
+    search_fields: list[str] | None = None,
     limit: int = 50,
     include_inactive: bool = False,
     offset: int = 0,
@@ -401,7 +403,7 @@ def search_instances(
     *,
     with_pagination: bool = False,
     all_projects: bool = False,
-) -> List[Dict[str, Any]] | Dict[str, Any]:
+) -> list[dict[str, Any]] | dict[str, Any]:
     """
     Search for instances by various fields.
     
@@ -543,7 +545,7 @@ NOVA_SERVER_STATUSES = frozenset({
 })
 
 
-def find_server_by_name_or_id(name_or_id: str) -> Optional[Any]:
+def find_server_by_name_or_id(name_or_id: str) -> Any | None:
     """Return the server whose name or ID matches, or None.
 
     API failures propagate so callers can report them instead of treating
@@ -559,7 +561,7 @@ def find_server_by_name_or_id(name_or_id: str) -> Optional[Any]:
 
 def get_instances_by_status(
     status: str, *, enrich_images: bool = True, all_projects: bool = False
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """
     Get instances filtered by status.
     
@@ -604,7 +606,7 @@ def get_instances_by_status(
         raise RuntimeError("OpenStack instance status query failed") from None
 
 
-def _root_disk_option_error(options: Dict[str, Any]) -> Optional[str]:
+def _root_disk_option_error(options: dict[str, Any]) -> str | None:
     """Return why the create root-disk options conflict, or None if they fit."""
     boot_volume = options.get('boot_volume')
     boot_from_volume = bool(options.get('boot_from_volume'))
@@ -624,7 +626,7 @@ def _root_disk_option_error(options: Dict[str, Any]) -> Optional[str]:
     return None
 
 
-def set_instance(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_instance(instance_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage instances (start, stop, reboot, delete, create, etc.).
     
@@ -638,7 +640,7 @@ def set_instance(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
     """
     try:
         # Import here to avoid circular imports
-        from ..connection import get_openstack_connection, find_resource_by_name_or_id
+        from ..connection import find_resource_by_name_or_id, get_openstack_connection
         conn = get_openstack_connection()
         
         if action.lower() == 'list':
@@ -837,7 +839,7 @@ def set_instance(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
                 logger.error(f"Failed to create instance '{instance_name}': {create_error}")
                 return {
                     'success': False,
-                    'message': f'Instance creation failed: {str(create_error)}'
+                    'message': f'Instance creation failed: {create_error!s}'
                 }
             
         # Find existing instance for other actions using secure lookup
@@ -1002,7 +1004,7 @@ def set_instance(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to get console URL: {str(e)}'
+                    'message': f'Failed to get console URL: {e!s}'
                 }
                 
         elif action.lower() == 'shelve':
@@ -1109,7 +1111,7 @@ def set_instance(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
         logger.error(f"Failed to manage instance: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage instance: {str(e)}',
+            'message': f'Failed to manage instance: {e!s}',
             'error': str(e)
         }
 
@@ -1145,9 +1147,9 @@ def _flavor_extra_specs(conn: Any, flavor: Any) -> tuple:
         return None, f'{type(e).__name__}: {e}'
 
 
-def _flavor_accelerators(extra_specs: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _flavor_accelerators(extra_specs: dict[str, Any] | None) -> list[dict[str, Any]]:
     """Summarize PCI passthrough aliases and vGPU/pGPU resource requests."""
-    accelerators: List[Dict[str, Any]] = []
+    accelerators: list[dict[str, Any]] = []
     if not extra_specs:
         return accelerators
     for entry in str(extra_specs.get('pci_passthrough:alias', '')).split(','):
@@ -1164,7 +1166,7 @@ def _flavor_accelerators(extra_specs: Optional[Dict[str, Any]]) -> List[Dict[str
     return accelerators
 
 
-def get_flavor_list() -> List[Dict[str, Any]]:
+def get_flavor_list() -> list[dict[str, Any]]:
     """
     Get list of available flavors with detailed information.
 
@@ -1211,7 +1213,7 @@ def get_server_events(
     instance_name: str,
     limit: int = 50,
     include_event_details: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Get server action/event history.
     
@@ -1322,7 +1324,7 @@ def get_server_events(
             # Fallback to basic server info
             events.append({
                 'action': 'info',
-                'message': f'Server actions not available: {str(e)}',
+                'message': f'Server actions not available: {e!s}',
                 'server_id': server.id,
                 'server_name': getattr(server, 'name', 'unnamed'),
                 'server_status': getattr(server, 'status', 'unknown'),
@@ -1346,13 +1348,13 @@ def get_server_events(
         logger.error(f"Failed to get server events: {e}")
         return {
             'success': False,
-            'message': f'Failed to get server events for "{instance_name}": {str(e)}',
+            'message': f'Failed to get server events for "{instance_name}": {e!s}',
             'events': [],
             'error': str(e)
         }
 
 
-def _server_group_policies(group) -> List[str]:
+def _server_group_policies(group) -> list[str]:
     """Return a server group's policies for any compute microversion.
 
     Nova 2.64+ returns a single ``policy`` instead of the ``policies`` list,
@@ -1365,7 +1367,7 @@ def _server_group_policies(group) -> List[str]:
     return [policy] if policy else []
 
 
-def get_server_groups(all_projects: bool = False) -> List[Dict[str, Any]]:
+def get_server_groups(all_projects: bool = False) -> list[dict[str, Any]]:
     """
     Get list of server groups.
 
@@ -1378,7 +1380,9 @@ def get_server_groups(all_projects: bool = False) -> List[Dict[str, Any]]:
         List of server group dictionaries
     """
     from ..connection import (
-        CrossProjectReadError, get_project_names, raise_if_cross_project_denied,
+        CrossProjectReadError,
+        get_project_names,
+        raise_if_cross_project_denied,
         require_cross_project_read,
     )
     if all_projects:
@@ -1432,7 +1436,7 @@ def get_server_groups(all_projects: bool = False) -> List[Dict[str, Any]]:
         raise
 
 
-def set_server_group(group_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_server_group(group_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage server groups (create, delete, list, show).
     
@@ -1543,7 +1547,7 @@ def set_server_group(group_name: str, action: str, **kwargs) -> Dict[str, Any]:
         logger.error(f"Failed to manage server group: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage server group: {str(e)}',
+            'message': f'Failed to manage server group: {e!s}',
             'error': str(e)
         }
 
@@ -1563,7 +1567,7 @@ def _find_port_by_name_or_id(conn: Any, name_or_id: str):
     return port, None
 
 
-def set_server_network(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_server_network(instance_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage server network operations (add network, remove network, add port, remove port).
     
@@ -1741,12 +1745,12 @@ def set_server_network(instance_name: str, action: str, **kwargs) -> Dict[str, A
         logger.error(f"Failed to manage server network: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage server network: {str(e)}',
+            'message': f'Failed to manage server network: {e!s}',
             'error': str(e)
         }
 
 
-def set_server_floating_ip(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_server_floating_ip(instance_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage server floating IP operations (add, remove).
     
@@ -1881,12 +1885,12 @@ def set_server_floating_ip(instance_name: str, action: str, **kwargs) -> Dict[st
         logger.error(f"Failed to manage server floating IP: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage server floating IP: {str(e)}',
+            'message': f'Failed to manage server floating IP: {e!s}',
             'error': str(e)
         }
 
 
-def set_server_fixed_ip(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_server_fixed_ip(instance_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage server fixed IP operations (add, remove).
     
@@ -2002,12 +2006,12 @@ def set_server_fixed_ip(instance_name: str, action: str, **kwargs) -> Dict[str, 
         logger.error(f"Failed to manage server fixed IP: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage server fixed IP: {str(e)}',
+            'message': f'Failed to manage server fixed IP: {e!s}',
             'error': str(e)
         }
 
 
-def set_server_security_group(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_server_security_group(instance_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage server security group operations (add, remove).
     
@@ -2080,12 +2084,12 @@ def set_server_security_group(instance_name: str, action: str, **kwargs) -> Dict
         logger.error(f"Failed to manage server security group: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage server security group: {str(e)}',
+            'message': f'Failed to manage server security group: {e!s}',
             'error': str(e)
         }
 
 
-def set_flavor(flavor_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_flavor(flavor_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage flavors (create, delete, set properties).
     
@@ -2166,7 +2170,7 @@ def set_flavor(flavor_name: str, action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to create flavor: {str(e)}'
+                    'message': f'Failed to create flavor: {e!s}'
                 }
                 
         elif action.lower() == 'delete':
@@ -2194,7 +2198,7 @@ def set_flavor(flavor_name: str, action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to delete flavor: {str(e)}'
+                    'message': f'Failed to delete flavor: {e!s}'
                 }
                 
         elif action.lower() == 'set_extra_specs':
@@ -2228,7 +2232,7 @@ def set_flavor(flavor_name: str, action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to set extra specs: {str(e)}'
+                    'message': f'Failed to set extra specs: {e!s}'
                 }
                 
         else:
@@ -2241,12 +2245,12 @@ def set_flavor(flavor_name: str, action: str, **kwargs) -> Dict[str, Any]:
         logger.error(f"Failed to manage flavor: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage flavor: {str(e)}',
+            'message': f'Failed to manage flavor: {e!s}',
             'error': str(e)
         }
 
 
-def set_server_migration(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_server_migration(instance_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage server migration operations (migrate, evacuate, confirm, revert, etc.).
     
@@ -2432,7 +2436,7 @@ def set_server_migration(instance_name: str, action: str, **kwargs) -> Dict[str,
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Migration "{migration_id}" not found: {str(e)}'
+                    'message': f'Migration "{migration_id}" not found: {e!s}'
                 }
                 
         elif action.lower() == 'abort':
@@ -2455,7 +2459,7 @@ def set_server_migration(instance_name: str, action: str, **kwargs) -> Dict[str,
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to abort migration "{migration_id}": {str(e)}'
+                    'message': f'Failed to abort migration "{migration_id}": {e!s}'
                 }
                 
         elif action.lower() == 'force_complete':
@@ -2475,7 +2479,7 @@ def set_server_migration(instance_name: str, action: str, **kwargs) -> Dict[str,
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to force complete migration "{migration_id}": {str(e)}'
+                    'message': f'Failed to force complete migration "{migration_id}": {e!s}'
                 }
         else:
             return {
@@ -2487,12 +2491,12 @@ def set_server_migration(instance_name: str, action: str, **kwargs) -> Dict[str,
         logger.error(f"Failed to manage server migration: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage server migration: {str(e)}',
+            'message': f'Failed to manage server migration: {e!s}',
             'error': str(e)
         }
 
 
-def set_server_properties(instance_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_server_properties(instance_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage server properties and metadata (set, unset).
     
@@ -2609,12 +2613,12 @@ def set_server_properties(instance_name: str, action: str, **kwargs) -> Dict[str
         logger.error(f"Failed to manage server properties: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage server properties: {str(e)}',
+            'message': f'Failed to manage server properties: {e!s}',
             'error': str(e)
         }
 
 
-def create_server_backup(instance_name: str, backup_name: str, **kwargs) -> Dict[str, Any]:
+def create_server_backup(instance_name: str, backup_name: str, **kwargs) -> dict[str, Any]:
     """
     Create a backup image of a server.
     
@@ -2667,12 +2671,12 @@ def create_server_backup(instance_name: str, backup_name: str, **kwargs) -> Dict
         logger.error(f"Failed to create server backup: {e}")
         return {
             'success': False,
-            'message': f'Failed to create server backup: {str(e)}',
+            'message': f'Failed to create server backup: {e!s}',
             'error': str(e)
         }
 
 
-def create_server_dump(instance_name: str, **kwargs) -> Dict[str, Any]:
+def create_server_dump(instance_name: str, **kwargs) -> dict[str, Any]:
     """
     Create a dump file for a server (if supported by the compute driver).
     
@@ -2715,6 +2719,6 @@ def create_server_dump(instance_name: str, **kwargs) -> Dict[str, Any]:
         logger.error(f"Failed to create server dump: {e}")
         return {
             'success': False,
-            'message': f'Failed to create server dump: {str(e)}',
+            'message': f'Failed to create server dump: {e!s}',
             'error': str(e)
         }

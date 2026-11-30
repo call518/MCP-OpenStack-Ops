@@ -8,7 +8,8 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
-from mcp_openstack_ops import connection, user_connection as users
+from mcp_openstack_ops import connection
+from mcp_openstack_ops import user_connection as users
 from mcp_openstack_ops.services import compute, identity, network, storage
 
 
@@ -142,6 +143,7 @@ def test_name_search_enriches_only_selected_results(monkeypatch):
 async def test_network_sdk_work_does_not_block_event_loop(monkeypatch):
     import importlib
     import threading
+
     import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools first.
     module = importlib.import_module('mcp_openstack_ops.tools.get_network_details')
     event_loop_thread = threading.get_ident()
@@ -166,7 +168,9 @@ async def test_network_sdk_work_does_not_block_event_loop(monkeypatch):
 @pytest.mark.asyncio
 async def test_failed_network_query_is_an_explicit_tool_error(monkeypatch):
     import importlib
+
     from fastmcp.exceptions import ToolError
+
     import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools first.
     module = importlib.import_module('mcp_openstack_ops.tools.get_network_details')
     monkeypatch.setattr(module, '_get_network_details',

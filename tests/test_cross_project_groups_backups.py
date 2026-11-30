@@ -77,8 +77,8 @@ def test_default_server_groups_are_unchanged(conn, enabled):
 
 # --- all_projects ------------------------------------------------------------
 
-from fastmcp.exceptions import ToolError  # noqa: E402
-from openstack import exceptions as sdk_exceptions  # noqa: E402
+from fastmcp.exceptions import ToolError
+from openstack import exceptions as sdk_exceptions
 
 
 @pytest.mark.asyncio

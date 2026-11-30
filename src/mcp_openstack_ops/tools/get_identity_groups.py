@@ -1,6 +1,7 @@
 """Read-only Keystone group listing."""
 
 import json
+
 from ..functions import set_identity_groups
 from ..mcp_main import mcp
 

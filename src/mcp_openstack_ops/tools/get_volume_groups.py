@@ -1,10 +1,12 @@
 """Tool implementation for get_volume_groups."""
 
 import json
+
 from fastmcp.exceptions import ToolError
+
 from ..connection import CrossProjectReadError, require_cross_project_read
-from ..services.storage import set_volume_groups as _query
 from ..mcp_main import mcp
+from ..services.storage import set_volume_groups as _query
 
 
 @mcp.tool()

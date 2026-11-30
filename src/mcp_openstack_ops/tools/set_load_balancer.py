@@ -2,7 +2,7 @@
 
 import json
 from datetime import datetime
-from typing import Optional
+
 from ..functions import set_load_balancer as _set_load_balancer
 from ..mcp_main import (
     _is_modify_operation_allowed,
@@ -23,7 +23,7 @@ async def set_load_balancer(
     name: str = "",
     vip_subnet_id: str = "",
     description: str = "",
-    admin_state_up: Optional[bool] = None,
+    admin_state_up: bool | None = None,
     provider: str = "",
     flavor_id: str = "",
     availability_zone: str = "",
@@ -86,7 +86,7 @@ async def set_load_balancer(
         return json.dumps({
             'success': False,
             'message': f'Modify operations are not allowed in current environment for action: {action}',
-            'error': f'MODIFY_OPERATIONS_DISABLED'
+            'error': 'MODIFY_OPERATIONS_DISABLED'
         })
     
     try:
@@ -118,7 +118,7 @@ async def set_load_balancer(
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage load balancer - {str(e)}"
+        error_msg = f"Error: Failed to manage load balancer - {e!s}"
         logger.error(error_msg)
         return json.dumps({
             "timestamp": datetime.now().isoformat(),

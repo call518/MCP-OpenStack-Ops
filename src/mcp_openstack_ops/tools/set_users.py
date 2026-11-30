@@ -1,8 +1,9 @@
 """Tool implementation for set_users."""
 
 import json
+
+from ..mcp_main import _is_modify_operation_allowed, conditional_tool
 from ..services.identity import set_users as _set_users
-from ..mcp_main import conditional_tool, _is_modify_operation_allowed
 
 
 @conditional_tool

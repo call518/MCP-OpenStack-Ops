@@ -14,11 +14,10 @@ from openstack.key_manager.v1.secret import Secret
 from openstack.load_balancer.v2._proxy import Proxy as LoadBalancerProxy
 from openstack.load_balancer.v2.listener import Listener
 from openstack.load_balancer.v2.load_balancer import LoadBalancer
+from openstack.load_balancer.v2.pool import Pool
 
 from mcp_openstack_ops import connection
 from mcp_openstack_ops.services import key_manager
-from openstack.load_balancer.v2.pool import Pool
-
 from mcp_openstack_ops.services.load_balancer import listeners, pools
 
 BASE = 'https://kms.example/v1'
@@ -157,6 +156,7 @@ def test_set_secret_offers_no_payload_upload(conn, action):
 
 def test_set_secret_tool_has_no_payload_parameter():
     import inspect
+
     from mcp_openstack_ops.tools import set_secret as tool
     handler = tool.set_secret
     handler = getattr(handler, 'fn', handler)
@@ -436,6 +436,7 @@ def test_pool_show_and_list_report_tls_settings(conn):
 
 def test_pool_tool_validates_and_splits_tls_inputs(monkeypatch):
     import asyncio
+
     from mcp_openstack_ops import functions
     from mcp_openstack_ops.tools import set_load_balancer_pool as tool
     handler = getattr(tool.set_load_balancer_pool, 'fn', tool.set_load_balancer_pool)

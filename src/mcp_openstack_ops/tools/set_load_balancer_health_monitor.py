@@ -2,8 +2,10 @@
 
 import json
 from datetime import datetime
-from typing import Optional
-from ..functions import set_load_balancer_health_monitor as _set_load_balancer_health_monitor
+
+from ..functions import (
+    set_load_balancer_health_monitor as _set_load_balancer_health_monitor,
+)
 from ..mcp_main import (
     _is_modify_operation_allowed,
     _read_action_error,
@@ -21,11 +23,11 @@ async def set_load_balancer_health_monitor(
     name: str = "",
     pool_name_or_id: str = "",
     monitor_type: str = "HTTP",
-    delay: Optional[int] = None,
-    timeout: Optional[int] = None,
-    max_retries: Optional[int] = None,
-    max_retries_down: Optional[int] = None,
-    admin_state_up: Optional[bool] = None,
+    delay: int | None = None,
+    timeout: int | None = None,
+    max_retries: int | None = None,
+    max_retries_down: int | None = None,
+    admin_state_up: bool | None = None,
     http_method: str = "",
     url_path: str = "",
     expected_codes: str = ""
@@ -73,7 +75,7 @@ async def set_load_balancer_health_monitor(
         return json.dumps({
             'success': False,
             'message': f'Modify operations are not allowed in current environment for action: {action}',
-            'error': f'MODIFY_OPERATIONS_DISABLED'
+            'error': 'MODIFY_OPERATIONS_DISABLED'
         })
     
     try:
@@ -104,7 +106,7 @@ async def set_load_balancer_health_monitor(
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage health monitor - {str(e)}"
+        error_msg = f"Error: Failed to manage health monitor - {e!s}"
         logger.error(error_msg)
         return json.dumps({
             "timestamp": datetime.now().isoformat(),

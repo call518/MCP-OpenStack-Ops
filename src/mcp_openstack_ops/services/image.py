@@ -5,13 +5,13 @@ This module contains functions for managing images, image metadata, and image sh
 """
 
 import logging
-from typing import Dict, List, Any, Optional
+from typing import Any
 
 # Configure logging
 logger = logging.getLogger(__name__)
 
 
-def get_image_list() -> List[Dict[str, Any]]:
+def get_image_list() -> list[dict[str, Any]]:
     """
     Get list of images accessible by current project.
     
@@ -46,9 +46,7 @@ def get_image_list() -> List[Dict[str, Any]]:
             elif visibility == 'shared':
                 # For shared images, we include them all since checking member list is complex
                 include_image = True
-            elif visibility == 'private' and owner == current_project_id:
-                include_image = True
-            elif owner == current_project_id:  # Catch-all for project-owned images
+            elif visibility == 'private' and owner == current_project_id or owner == current_project_id:
                 include_image = True
                 
             if include_image:
@@ -78,7 +76,7 @@ def get_image_list() -> List[Dict[str, Any]]:
         ]
 
 
-def get_image_detail_list(all_projects: bool = False) -> List[Dict[str, Any]]:
+def get_image_detail_list(all_projects: bool = False) -> list[dict[str, Any]]:
     """
     Get detailed list of images accessible by current project.
 
@@ -116,9 +114,7 @@ def get_image_detail_list(all_projects: bool = False) -> List[Dict[str, Any]]:
             elif visibility == 'shared':
                 # For shared images, we include them all since checking member list is complex
                 include_image = True
-            elif visibility == 'private' and owner == current_project_id:
-                include_image = True
-            elif owner == current_project_id:  # Catch-all for project-owned images
+            elif visibility == 'private' and owner == current_project_id or owner == current_project_id:
                 include_image = True
             # Glance policy already decided which images are visible.
             include_image = include_image or all_projects
@@ -183,7 +179,7 @@ def _find_owned_image(conn: Any, name_or_id: str) -> Any:
     return owned[0]
 
 
-def set_image(image_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_image(image_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage images (create, delete, update, list).
     
@@ -290,12 +286,12 @@ def set_image(image_name: str, action: str, **kwargs) -> Dict[str, Any]:
         logger.error(f"Failed to manage image: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage image: {str(e)}',
+            'message': f'Failed to manage image: {e!s}',
             'error': str(e)
         }
 
 
-def set_image_members(action: str, image_name: str, member_project: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def set_image_members(action: str, image_name: str, member_project: str | None = None, **kwargs) -> dict[str, Any]:
     """
     Manage OpenStack image members (sharing images between projects)
     
@@ -332,7 +328,7 @@ def set_image_members(action: str, image_name: str, member_project: Optional[str
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to list image members: {str(e)}',
+                    'message': f'Failed to list image members: {e!s}',
                     'members': []
                 }
             return {
@@ -362,7 +358,7 @@ def set_image_members(action: str, image_name: str, member_project: Optional[str
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to add image member: {str(e)}'
+                    'message': f'Failed to add image member: {e!s}'
                 }
                 
         elif action.lower() == 'remove':
@@ -385,7 +381,7 @@ def set_image_members(action: str, image_name: str, member_project: Optional[str
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to remove image member: {str(e)}'
+                    'message': f'Failed to remove image member: {e!s}'
                 }
         
         else:
@@ -398,12 +394,12 @@ def set_image_members(action: str, image_name: str, member_project: Optional[str
         logger.error(f"Failed to manage image members: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage image members: {str(e)}',
+            'message': f'Failed to manage image members: {e!s}',
             'error': str(e)
         }
 
 
-def set_image_metadata(action: str, image_name: str, **kwargs) -> Dict[str, Any]:
+def set_image_metadata(action: str, image_name: str, **kwargs) -> dict[str, Any]:
     """
     Manage OpenStack image metadata and properties
     
@@ -460,7 +456,7 @@ def set_image_metadata(action: str, image_name: str, **kwargs) -> Dict[str, Any]
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to show image metadata: {str(e)}'
+                    'message': f'Failed to show image metadata: {e!s}'
                 }
                 
         elif action.lower() == 'set':
@@ -483,7 +479,7 @@ def set_image_metadata(action: str, image_name: str, **kwargs) -> Dict[str, Any]
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to set image metadata: {str(e)}'
+                    'message': f'Failed to set image metadata: {e!s}'
                 }
         
         else:
@@ -496,12 +492,12 @@ def set_image_metadata(action: str, image_name: str, **kwargs) -> Dict[str, Any]
         logger.error(f"Failed to manage image metadata: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage image metadata: {str(e)}',
+            'message': f'Failed to manage image metadata: {e!s}',
             'error': str(e)
         }
 
 
-def set_image_visibility(action: str, image_name: str, **kwargs) -> Dict[str, Any]:
+def set_image_visibility(action: str, image_name: str, **kwargs) -> dict[str, Any]:
     """
     Manage OpenStack image visibility settings
     
@@ -568,7 +564,7 @@ def set_image_visibility(action: str, image_name: str, **kwargs) -> Dict[str, An
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to set image visibility: {str(e)}'
+                    'message': f'Failed to set image visibility: {e!s}'
                 }
         
         else:
@@ -581,6 +577,6 @@ def set_image_visibility(action: str, image_name: str, **kwargs) -> Dict[str, An
         logger.error(f"Failed to manage image visibility: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage image visibility: {str(e)}',
+            'message': f'Failed to manage image visibility: {e!s}',
             'error': str(e)
         }

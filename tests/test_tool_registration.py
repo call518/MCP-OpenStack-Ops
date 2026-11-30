@@ -1,9 +1,9 @@
 """Check actual FastMCP registration and runtime write guards without cloud IO."""
 
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 

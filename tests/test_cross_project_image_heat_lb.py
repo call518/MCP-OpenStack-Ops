@@ -100,7 +100,7 @@ def test_default_load_balancer_list_is_unchanged(conn, enabled):
 
 # --- all_projects ------------------------------------------------------------
 
-from fastmcp.exceptions import ToolError  # noqa: E402,F401
+from fastmcp.exceptions import ToolError  # noqa: F401
 
 
 def test_disabled_switch_blocks_reads_before_connecting(monkeypatch):

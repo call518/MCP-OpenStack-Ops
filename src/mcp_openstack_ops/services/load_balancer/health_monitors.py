@@ -6,7 +6,8 @@ including creating, updating, deleting, and querying health monitors.
 """
 
 import logging
-from typing import Dict, Any, Optional
+from typing import Any
+
 from ...connection import get_openstack_connection
 from .pools import resource_ref_ids
 
@@ -17,7 +18,7 @@ def _monitor_pool_ids(monitor) -> list:
     return resource_ref_ids(monitor, 'pool_id', 'pools')
 
 
-def get_load_balancer_health_monitors(pool_name_or_id: str = "") -> Dict[str, Any]:
+def get_load_balancer_health_monitors(pool_name_or_id: str = "") -> dict[str, Any]:
     """
     Get health monitors, optionally filtered by pool.
     
@@ -85,19 +86,19 @@ def get_load_balancer_health_monitors(pool_name_or_id: str = "") -> Dict[str, An
         logger.error(f"Failed to get health monitors: {e}")
         return {
             'success': False,
-            'message': f'Failed to get health monitors: {str(e)}',
+            'message': f'Failed to get health monitors: {e!s}',
             'error': str(e)
         }
 
 
 def set_load_balancer_health_monitor(action: str, monitor_name_or_id: str = "", name: str = "",
                                    pool_name_or_id: str = "", monitor_type: str = "HTTP",
-                                   delay: Optional[int] = None, timeout: Optional[int] = None,
-                                   max_retries: Optional[int] = None,
-                                   max_retries_down: Optional[int] = None,
-                                   admin_state_up: Optional[bool] = None,
+                                   delay: int | None = None, timeout: int | None = None,
+                                   max_retries: int | None = None,
+                                   max_retries_down: int | None = None,
+                                   admin_state_up: bool | None = None,
                                    http_method: str = "", url_path: str = "",
-                                   expected_codes: str = "") -> Dict[str, Any]:
+                                   expected_codes: str = "") -> dict[str, Any]:
     """
     Manage load balancer health monitor operations.
     
@@ -168,7 +169,7 @@ def set_load_balancer_health_monitor(action: str, monitor_name_or_id: str = "", 
             
             return {
                 'success': True,
-                'message': f'Health monitor creation accepted; check provisioning_status before use',
+                'message': 'Health monitor creation accepted; check provisioning_status before use',
                 'health_monitor': {
                     'id': monitor.id,
                     'name': getattr(monitor, 'name', ''),
@@ -206,7 +207,7 @@ def set_load_balancer_health_monitor(action: str, monitor_name_or_id: str = "", 
             
             return {
                 'success': True,
-                'message': f'Health monitor deletion accepted'
+                'message': 'Health monitor deletion accepted'
             }
             
         elif action == "show":
@@ -303,7 +304,7 @@ def set_load_balancer_health_monitor(action: str, monitor_name_or_id: str = "", 
             
             return {
                 'success': True,
-                'message': f'Health monitor update accepted; check provisioning_status before use',
+                'message': 'Health monitor update accepted; check provisioning_status before use',
                 'health_monitor': {
                     'id': updated_monitor.id,
                     'name': getattr(updated_monitor, 'name', ''),
@@ -327,6 +328,6 @@ def set_load_balancer_health_monitor(action: str, monitor_name_or_id: str = "", 
         logger.error(f"Failed to manage health monitor: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage health monitor: {str(e)}',
+            'message': f'Failed to manage health monitor: {e!s}',
             'error': str(e)
         }

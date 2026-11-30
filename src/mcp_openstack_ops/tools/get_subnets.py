@@ -1,8 +1,9 @@
 """Tool implementation for get_subnets."""
 
 import json
-from ..services.network import set_subnets as _query
+
 from ..mcp_main import mcp
+from ..services.network import set_subnets as _query
 
 
 @mcp.tool()

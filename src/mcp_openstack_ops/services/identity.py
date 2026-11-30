@@ -5,14 +5,15 @@ This module contains functions for managing projects, users, roles, domains, and
 """
 
 import logging
-from typing import Dict, List, Any, Optional
+from typing import Any
+
 from ..connection import get_openstack_connection
 
 # Configure logging
 logger = logging.getLogger(__name__)
 
 
-def set_domains(action: str, domain_name: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def set_domains(action: str, domain_name: str | None = None, **kwargs) -> dict[str, Any]:
     """
     Manage OpenStack domains (list, show, create, delete, update)
 
@@ -42,7 +43,7 @@ def set_domains(action: str, domain_name: Optional[str] = None, **kwargs) -> Dic
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Domains not accessible: {str(e)}',
+                    'message': f'Domains not accessible: {e!s}',
                     'domains': []
                 }
             return {
@@ -76,7 +77,7 @@ def set_domains(action: str, domain_name: Optional[str] = None, **kwargs) -> Dic
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to create domain: {str(e)}'
+                    'message': f'Failed to create domain: {e!s}'
                 }
         
         elif action.lower() in {'show', 'delete', 'update'}:
@@ -107,12 +108,12 @@ def set_domains(action: str, domain_name: Optional[str] = None, **kwargs) -> Dic
         logger.error(f"Failed to manage domain: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage domain: {str(e)}',
+            'message': f'Failed to manage domain: {e!s}',
             'error': str(e)
         }
 
 
-def get_project_info() -> Dict[str, Any]:
+def get_project_info() -> dict[str, Any]:
     """
     Get information about the current OpenStack project/tenant.
     
@@ -170,7 +171,7 @@ def get_project_info() -> Dict[str, Any]:
         return {'error': str(e), 'name': 'unknown-project', 'id': 'unknown'}
 
 
-def get_user_list() -> List[Dict[str, Any]]:
+def get_user_list() -> list[dict[str, Any]]:
     """
     Get list of users in the current project scope.
     
@@ -215,7 +216,7 @@ def get_user_list() -> List[Dict[str, Any]]:
         raise RuntimeError("OpenStack resource query failed") from None
 
 
-def get_role_assignments() -> List[Dict[str, Any]]:
+def get_role_assignments() -> list[dict[str, Any]]:
     """
     Get role assignments for the current project only.
     
@@ -248,7 +249,7 @@ def get_role_assignments() -> List[Dict[str, Any]]:
         raise
 
 
-def get_keypair_list() -> List[Dict[str, Any]]:
+def get_keypair_list() -> list[dict[str, Any]]:
     """
     Get list of SSH keypairs for the current project.
     
@@ -276,7 +277,7 @@ def get_keypair_list() -> List[Dict[str, Any]]:
         raise RuntimeError("OpenStack resource query failed") from None
 
 
-def set_keypair(keypair_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_keypair(keypair_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage SSH keypairs (create, delete, list).
     
@@ -344,7 +345,7 @@ def set_keypair(keypair_name: str, action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to delete keypair "{keypair_name}": {str(e)}'
+                    'message': f'Failed to delete keypair "{keypair_name}": {e!s}'
                 }
         
         elif action.lower() == 'show':
@@ -363,7 +364,7 @@ def set_keypair(keypair_name: str, action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Keypair "{keypair_name}" not found: {str(e)}'
+                    'message': f'Keypair "{keypair_name}" not found: {e!s}'
                 }
         
         else:
@@ -376,12 +377,12 @@ def set_keypair(keypair_name: str, action: str, **kwargs) -> Dict[str, Any]:
         logger.error(f"Failed to manage keypair: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage keypair: {str(e)}',
+            'message': f'Failed to manage keypair: {e!s}',
             'error': str(e)
         }
 
 
-def _list_project_summaries(conn: Any, project_name: str = "") -> Dict[str, Any]:
+def _list_project_summaries(conn: Any, project_name: str = "") -> dict[str, Any]:
     """Summarize every project the credential's Keystone policy lets it list."""
     from ..connection import cross_project_scope, raise_if_cross_project_denied
     current_project_id = conn.current_project_id
@@ -413,7 +414,7 @@ def _list_project_summaries(conn: Any, project_name: str = "") -> Dict[str, Any]
     }
 
 
-def get_project_details(project_name: str = "", all_projects: bool = False) -> Dict[str, Any]:
+def get_project_details(project_name: str = "", all_projects: bool = False) -> dict[str, Any]:
     """
     Get detailed information about the current project scope.
     
@@ -470,7 +471,7 @@ def get_project_details(project_name: str = "", all_projects: bool = False) -> D
         }
 
 
-def _get_other_project_details(conn, summary: Dict[str, Any]) -> Dict[str, Any]:
+def _get_other_project_details(conn, summary: dict[str, Any]) -> dict[str, Any]:
     """Return one visible project's details, including another project's."""
     project = conn.identity.get_project(summary['id'])
     detail = _get_single_project_details(conn, project, all_projects=True)
@@ -484,7 +485,7 @@ def _get_other_project_details(conn, summary: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _get_single_project_details(conn, project, all_projects: bool = False) -> Dict[str, Any]:
+def _get_single_project_details(conn, project, all_projects: bool = False) -> dict[str, Any]:
     """
     Helper function to get detailed information for a single project.
 
@@ -498,8 +499,10 @@ def _get_single_project_details(conn, project, all_projects: bool = False) -> Di
         Dict containing single project details
     """
     from ..connection import (
-        CROSS_PROJECT_NARROWED_WARNING, CrossProjectReadError,
-        cross_project_scope, raise_if_cross_project_denied,
+        CROSS_PROJECT_NARROWED_WARNING,
+        CrossProjectReadError,
+        cross_project_scope,
+        raise_if_cross_project_denied,
     )
     scope_kwargs = {'all_projects': True} if all_projects else {}
     try:
@@ -621,7 +624,7 @@ def _get_single_project_details(conn, project, all_projects: bool = False) -> Di
         }
 
 
-def set_project(project_name: str, action: str, **kwargs) -> Dict[str, Any]:
+def set_project(project_name: str, action: str, **kwargs) -> dict[str, Any]:
     """
     Manage OpenStack projects (create, delete, update, show).
     
@@ -654,7 +657,7 @@ def set_project(project_name: str, action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to list projects: {str(e)}',
+                    'message': f'Failed to list projects: {e!s}',
                     'projects': []
                 }
             return {
@@ -688,7 +691,7 @@ def set_project(project_name: str, action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to create project "{project_name}": {str(e)}'
+                    'message': f'Failed to create project "{project_name}": {e!s}'
                 }
                 
         elif action.lower() == 'delete':
@@ -714,7 +717,7 @@ def set_project(project_name: str, action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to delete project "{project_name}": {str(e)}'
+                    'message': f'Failed to delete project "{project_name}": {e!s}'
                 }
                 
         elif action.lower() == 'update':
@@ -752,7 +755,7 @@ def set_project(project_name: str, action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to update project "{project_name}": {str(e)}'
+                    'message': f'Failed to update project "{project_name}": {e!s}'
                 }
                 
         elif action.lower() == 'show':
@@ -794,14 +797,14 @@ def set_project(project_name: str, action: str, **kwargs) -> Dict[str, Any]:
         logger.error(f"Failed to manage project: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage project: {str(e)}',
+            'message': f'Failed to manage project: {e!s}',
             'error': str(e)
         }
 
 def set_users(
     action: str, user_name: str, domain_id: str = 'default',
     password_env: str = '', description: str = '', enabled: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Create/delete Keystone users; passwords are read only from a named env var.
 
     Creating a user does not grant project roles. Cloud policy controls access.

@@ -1,14 +1,16 @@
 """Tool implementation for get_user_list."""
 
-from fastmcp.exceptions import ToolError
-
 import json
 from datetime import datetime
+
+from fastmcp.exceptions import ToolError
+
 from ..functions import get_user_list as _get_user_list
 from ..mcp_main import (
     logger,
     mcp,
 )
+
 
 @mcp.tool()
 async def get_user_list() -> str:

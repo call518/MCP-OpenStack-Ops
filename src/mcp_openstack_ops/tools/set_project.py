@@ -81,6 +81,6 @@ async def set_project(
         )
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage project - {str(e)}"
+        error_msg = f"Error: Failed to manage project - {e!s}"
         logger.error(error_msg)
         return error_msg

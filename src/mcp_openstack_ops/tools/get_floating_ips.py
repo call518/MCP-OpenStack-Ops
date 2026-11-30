@@ -2,12 +2,14 @@
 
 import json
 from datetime import datetime
+
 from ..connection import shared_items_scope
 from ..functions import get_floating_ips as _get_floating_ips
 from ..mcp_main import (
     logger,
     mcp,
 )
+
 
 @mcp.tool()
 async def get_floating_ips(floating_ip: str = "", all_projects: bool = False) -> str:
@@ -60,6 +62,6 @@ async def get_floating_ips(floating_ip: str = "", all_projects: bool = False) ->
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except Exception as e:
-        error_msg = f"Error: Failed to fetch floating IPs - {str(e)}"
+        error_msg = f"Error: Failed to fetch floating IPs - {e!s}"
         logger.error(error_msg)
         return error_msg

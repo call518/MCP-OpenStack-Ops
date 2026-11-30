@@ -11,7 +11,6 @@ import requests
 from mcp_openstack_ops import user_connection as users
 from mcp_openstack_ops.services import compute
 
-
 # --- RestrictedSession: same-origin redirects only ------------------------
 
 def _response(status, url, location=None):

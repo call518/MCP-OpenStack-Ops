@@ -1,19 +1,19 @@
 """Tool implementation for search_instances."""
 
+import json
+from datetime import datetime
 from functools import partial
 
 from anyio import to_thread
-
 from fastmcp.exceptions import ToolError
 
-import json
-from datetime import datetime
+from ..connection import CrossProjectReadError
 from ..mcp_main import (
     logger,
     mcp,
 )
-from ..connection import CrossProjectReadError
 from ..services.compute import search_instances as _search_instances
+
 
 @mcp.tool()
 async def search_instances(

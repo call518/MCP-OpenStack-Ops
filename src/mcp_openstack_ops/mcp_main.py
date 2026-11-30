@@ -2,16 +2,18 @@ import argparse
 import logging
 import os
 import sys
-from typing import Any, Optional, Dict, List
+from typing import Any
+
 from fastmcp import FastMCP
 from fastmcp.server.auth import StaticTokenVerifier
 from starlette.middleware import Middleware as ASGIMiddleware
+
 from . import settings, user_connection
 
 # Add the current directory to sys.path for imports
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-def handle_operation_result(result: Dict[str, Any], operation_name: str, details: Dict[str, str] = None) -> str:
+def handle_operation_result(result: dict[str, Any], operation_name: str, details: dict[str, str] = None) -> str:
     """
     Handle operation results consistently across all MCP tools.
     
@@ -120,19 +122,29 @@ def handle_operation_result(result: Dict[str, Any], operation_name: str, details
         return json.dumps(result, indent=2, ensure_ascii=False)
     except Exception as e:
         # Fallback for JSON serialization issues
-        return f"Operation completed but response formatting failed: {str(e)}"
+        return f"Operation completed but response formatting failed: {e!s}"
 
-
-from .functions import (
-    get_instance_by_name as _get_instance_by_name,
-    get_network_details as _get_network_details,
-    get_volume_list as _get_volume_list,
-    get_volume_snapshots as _get_volume_snapshots,
-    get_image_detail_list as _get_image_detail_list,
-    get_keypair_list as _get_keypair_list,
-)
 
 import json
+
+from .functions import (
+    get_image_detail_list as _get_image_detail_list,
+)
+from .functions import (
+    get_instance_by_name as _get_instance_by_name,
+)
+from .functions import (
+    get_keypair_list as _get_keypair_list,
+)
+from .functions import (
+    get_network_details as _get_network_details,
+)
+from .functions import (
+    get_volume_list as _get_volume_list,
+)
+from .functions import (
+    get_volume_snapshots as _get_volume_snapshots,
+)
 
 # Set up logging (initial level from env; may be overridden by --log-level)
 logging.basicConfig(
@@ -227,14 +239,14 @@ def _get_resource_status_by_name(resource_type: str, resource_name: str) -> str:
             return 'Unknown Resource Type'
             
     except Exception as e:
-        return f'Status Check Failed: {str(e)}'
+        return f'Status Check Failed: {e!s}'
 
 def _is_modify_operation_allowed() -> bool:
     """Check if modify operations are allowed based on environment variable."""
     return os.environ.get("ALLOW_MODIFY_OPERATIONS", "false").lower() == "true"
 
 
-def _read_action_error(action: str, read_tools: Dict[str, str]) -> Optional[str]:
+def _read_action_error(action: str, read_tools: dict[str, str]) -> str | None:
     """Refuse a read action sent to a set_* tool and name the get_* tool for it.
 
     set_* tools only change resources; reads live in get_* tools, which stay
@@ -295,7 +307,7 @@ def validate_config(transport_type: str, host: str, port: int) -> None:
 # Main Function
 # =============================================================================
 
-def main(argv: Optional[List[str]] = None) -> None:
+def main(argv: list[str] | None = None) -> None:
     """Main entry point for the MCP server."""
     
     parser = argparse.ArgumentParser(

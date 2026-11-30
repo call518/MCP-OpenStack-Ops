@@ -1,11 +1,12 @@
 """Tool implementation for set_secret_acl."""
 
 import json
-from ..services.key_manager import set_secret_acl as _set_secret_acl
+
 from ..mcp_main import (
     _is_modify_operation_allowed,
     conditional_tool,
 )
+from ..services.key_manager import set_secret_acl as _set_secret_acl
 
 
 @conditional_tool

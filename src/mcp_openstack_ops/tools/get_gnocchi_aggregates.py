@@ -1,6 +1,7 @@
 """Tool implementation for get_gnocchi_aggregates."""
 
 import json
+
 from ..functions import get_gnocchi_aggregates as _get_gnocchi_aggregates
 from ..mcp_main import mcp
 

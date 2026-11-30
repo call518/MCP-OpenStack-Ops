@@ -1,9 +1,10 @@
-import os
 import logging
-from typing import Dict, List, Any, Optional
-from openstack import connection
+import os
+from datetime import UTC, datetime, timezone
+from typing import Any, Dict, List, Optional
+
 from dotenv import load_dotenv
-from datetime import datetime, timezone
+from openstack import connection
 
 # Import connection management from separate module
 from .connection import get_openstack_connection, reset_connection_cache
@@ -22,7 +23,7 @@ def _service_zone(service, default='unknown'):
     return (getattr(service, 'availability_zone', None)
             or getattr(service, 'zone', None) or default)
 
-def _api_probe(binary: str, service_type: str, probe) -> Dict[str, Any]:
+def _api_probe(binary: str, service_type: str, probe) -> dict[str, Any]:
     """Run a one-item list against a service API and describe the result.
 
     A probe row is not a service record: it only says whether the API
@@ -31,7 +32,7 @@ def _api_probe(binary: str, service_type: str, probe) -> Dict[str, Any]:
     row = {
         'binary': binary, 'service_type': service_type, 'check': 'api_probe',
         'host': None, 'status': None, 'updated_at': None,
-        'checked_at': datetime.now(timezone.utc).isoformat(),
+        'checked_at': datetime.now(UTC).isoformat(),
     }
     try:
         probe()
@@ -70,7 +71,7 @@ def _in_catalog(conn, service_type: str) -> bool:
         return False
 
 
-def _heat_engine_services(conn) -> List[Dict[str, Any]]:
+def _heat_engine_services(conn) -> list[dict[str, Any]]:
     """Read heat-engine records from Heat's service API (usually admin-only)."""
     try:
         response = conn.orchestration.get('/services')
@@ -94,7 +95,7 @@ def _heat_engine_services(conn) -> List[Dict[str, Any]]:
     } for service in response.json().get('services', [])]
 
 
-def get_service_status() -> List[Dict[str, Any]]:
+def get_service_status() -> list[dict[str, Any]]:
     """
     Report Nova and Cinder services, Neutron agents and Heat engines from
     their service APIs, and probe the Glance and Heat APIs and, when they are
@@ -210,7 +211,7 @@ def get_service_status() -> List[Dict[str, Any]]:
 # Image Service (Glance) Functions - Enhanced
 # =============================================================================
 
-def set_identity_groups(action: str, group_name: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def set_identity_groups(action: str, group_name: str | None = None, **kwargs) -> dict[str, Any]:
     """
     Manage OpenStack identity groups (list, show, create, delete, update)
     
@@ -240,7 +241,7 @@ def set_identity_groups(action: str, group_name: Optional[str] = None, **kwargs)
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Identity groups not accessible: {str(e)}',
+                    'message': f'Identity groups not accessible: {e!s}',
                     'groups': []
                 }
             return {
@@ -274,7 +275,7 @@ def set_identity_groups(action: str, group_name: Optional[str] = None, **kwargs)
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to create group: {str(e)}'
+                    'message': f'Failed to create group: {e!s}'
                 }
         
         elif action.lower() in {'show', 'delete', 'update'}:
@@ -303,12 +304,12 @@ def set_identity_groups(action: str, group_name: Optional[str] = None, **kwargs)
         logger.error(f"Failed to manage identity group: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage identity group: {str(e)}',
+            'message': f'Failed to manage identity group: {e!s}',
             'error': str(e)
         }
 
 
-def set_roles(action: str, role_name: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def set_roles(action: str, role_name: str | None = None, **kwargs) -> dict[str, Any]:
     """
     Manage OpenStack roles (list, show, create, delete, assign, unassign)
     
@@ -338,7 +339,7 @@ def set_roles(action: str, role_name: Optional[str] = None, **kwargs) -> Dict[st
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Roles not accessible: {str(e)}',
+                    'message': f'Roles not accessible: {e!s}',
                     'roles': []
                 }
             return {
@@ -372,7 +373,7 @@ def set_roles(action: str, role_name: Optional[str] = None, **kwargs) -> Dict[st
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to create role: {str(e)}'
+                    'message': f'Failed to create role: {e!s}'
                 }
         
         else:
@@ -385,12 +386,12 @@ def set_roles(action: str, role_name: Optional[str] = None, **kwargs) -> Dict[st
         logger.error(f"Failed to manage role: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage role: {str(e)}',
+            'message': f'Failed to manage role: {e!s}',
             'error': str(e)
         }
 
 
-def get_services() -> Dict[str, Any]:
+def get_services() -> dict[str, Any]:
     """
     List the Keystone service catalog (like 'openstack service list').
 
@@ -414,7 +415,7 @@ def get_services() -> Dict[str, Any]:
         except Exception as e:
             return {
                 'success': False,
-                'message': f'Services not accessible: {str(e)}',
+                'message': f'Services not accessible: {e!s}',
                 'services': []
             }
         return {
@@ -427,7 +428,7 @@ def get_services() -> Dict[str, Any]:
         logger.error(f"Failed to list services: {e}")
         return {
             'success': False,
-            'message': f'Failed to list services: {str(e)}',
+            'message': f'Failed to list services: {e!s}',
             'error': str(e)
         }
 
@@ -445,7 +446,7 @@ from .services.gnocchi import (
 def get_compute_agents(
     agent_id: str = None,
     host: str = None
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     List Nova compute services with hypervisors, or show one compute service.
 
@@ -539,7 +540,7 @@ def get_compute_agents(
         logger.error(f"Failed to get compute agents: {e}")
         return {
             'success': False,
-            'message': f'Failed to get compute agents: {str(e)}',
+            'message': f'Failed to get compute agents: {e!s}',
             'error': str(e)
         }
 
@@ -551,136 +552,125 @@ def get_compute_agents(
 # Load balancer functions are now modularized in services.load_balancer
 # Import compute functions from services
 from .services.compute import (
-    get_instance_details,
-    get_instance_by_name,
-    get_instance_by_id,
-    search_instances,
-    get_instances_by_status,
-    set_instance,
+    create_server_backup,
+    create_server_dump,
     get_flavor_list,
+    get_instance_by_id,
+    get_instance_by_name,
+    get_instance_details,
+    get_instances_by_status,
     get_server_events,
     get_server_groups,
-    set_server_group,
+    search_instances,
     set_flavor,
-    set_server_network,
-    set_server_floating_ip,
+    set_instance,
     set_server_fixed_ip,
-    set_server_security_group,
+    set_server_floating_ip,
+    set_server_group,
     set_server_migration,
+    set_server_network,
     set_server_properties,
-    create_server_backup,
-    create_server_dump
-)
-
-# Import network functions from services
-from .services.network import (
-    get_network_details,
-    get_security_groups,
-    get_floating_ips,
-    get_floating_ip_pools,
-    set_floating_ip,
-    set_floating_ip_port_forwarding,
-    get_routers,
-    set_networks,
-    set_network_ports,
-    set_subnets
-)
-
-# Import storage functions from services
-from .services.storage import (
-    get_volume_list,
-    set_volume,
-    get_volume_types,
-    get_volume_snapshots,
-    set_snapshot,
-    set_volume_backups,
-    set_volume_groups,
-    set_volume_qos,
-    get_server_volumes,
-    set_server_volume
+    set_server_security_group,
 )
 
 # Import identity functions from services
 from .services.identity import (
-    get_project_info,
-    get_user_list,
-    get_role_assignments,
     get_keypair_list,
-    set_keypair,
     get_project_details,
+    get_project_info,
+    get_role_assignments,
+    get_user_list,
+    set_domains,
+    set_keypair,
     set_project,
-    set_domains
 )
 
 # Import image functions from services
 from .services.image import (
-    get_image_list,
     get_image_detail_list,
+    get_image_list,
     set_image,
     set_image_members,
     set_image_metadata,
-    set_image_visibility
+    set_image_visibility,
+)
+from .services.load_balancer import (
+    _set_load_balancer_amphora,
+    # Amphora operations
+    get_load_balancer_amphorae,
+    # Management operations
+    get_load_balancer_availability_zones,
+    get_load_balancer_details,
+    get_load_balancer_flavors,
+    # Health monitor operations
+    get_load_balancer_health_monitors,
+    # L7 policy operations
+    get_load_balancer_l7_policies,
+    get_load_balancer_l7_rules,
+    # Core operations
+    get_load_balancer_list,
+    # Listener operations
+    get_load_balancer_listeners,
+    get_load_balancer_pool_members,
+    # Pool operations
+    get_load_balancer_pools,
+    get_load_balancer_providers,
+    get_load_balancer_quotas,
+    set_load_balancer,
+    set_load_balancer_amphora,
+    set_load_balancer_availability_zone,
+    set_load_balancer_flavor,
+    set_load_balancer_health_monitor,
+    set_load_balancer_l7_policy,
+    set_load_balancer_l7_rule,
+    set_load_balancer_listener,
+    set_load_balancer_pool,
+    set_load_balancer_pool_member,
+    set_load_balancer_quota,
 )
 
 # Import monitoring functions from services  
 from .services.monitoring import (
+    get_availability_zones,
+    get_hypervisor_details,
+    get_quota,
     get_resource_monitoring,
     get_usage_statistics,
-    get_quota,
-    get_hypervisor_details,
-    get_availability_zones,
-    set_quota
+    set_quota,
 )
 
-# Import orchestration functions from services
-from .services.orchestration import (
-    get_heat_stacks,
-    set_heat_stack
-)
-
-from .services.load_balancer import (
-    # Core operations
-    get_load_balancer_list,
-    get_load_balancer_details, 
-    set_load_balancer,
-    
-    # Listener operations
-    get_load_balancer_listeners,
-    set_load_balancer_listener,
-    
-    # Pool operations
-    get_load_balancer_pools,
-    set_load_balancer_pool,
-    get_load_balancer_pool_members,
-    set_load_balancer_pool_member,
-    
-    # Health monitor operations
-    get_load_balancer_health_monitors,
-    set_load_balancer_health_monitor,
-    
-    # L7 policy operations
-    get_load_balancer_l7_policies,
-    set_load_balancer_l7_policy,
-    get_load_balancer_l7_rules,
-    set_load_balancer_l7_rule,
-    
-    # Management operations
-    get_load_balancer_availability_zones,
-    set_load_balancer_availability_zone,
-    get_load_balancer_flavors,
-    set_load_balancer_flavor,
-    get_load_balancer_providers,
-    get_load_balancer_quotas,
-    set_load_balancer_quota,
-    
-    # Amphora operations
-    get_load_balancer_amphorae,
-    set_load_balancer_amphora,
-    _set_load_balancer_amphora
-)
-
-
+# Import network functions from services
 # =============================================================================
 # Additional network management functions
 # =============================================================================
-from .services.network import set_network_qos_policies, set_network_agents
+from .services.network import (
+    get_floating_ip_pools,
+    get_floating_ips,
+    get_network_details,
+    get_routers,
+    get_security_groups,
+    set_floating_ip,
+    set_floating_ip_port_forwarding,
+    set_network_agents,
+    set_network_ports,
+    set_network_qos_policies,
+    set_networks,
+    set_subnets,
+)
+
+# Import orchestration functions from services
+from .services.orchestration import get_heat_stacks, set_heat_stack
+
+# Import storage functions from services
+from .services.storage import (
+    get_server_volumes,
+    get_volume_list,
+    get_volume_snapshots,
+    get_volume_types,
+    set_server_volume,
+    set_snapshot,
+    set_volume,
+    set_volume_backups,
+    set_volume_groups,
+    set_volume_qos,
+)

@@ -1,8 +1,9 @@
 """Tool implementation for get_network_agents."""
 
 import json
-from ..services.network import set_network_agents as _query
+
 from ..mcp_main import mcp
+from ..services.network import set_network_agents as _query
 
 
 @mcp.tool()

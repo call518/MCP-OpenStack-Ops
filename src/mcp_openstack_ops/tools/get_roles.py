@@ -1,6 +1,7 @@
 """Tool implementation for get_roles."""
 
 import json
+
 from ..functions import set_roles as _query
 from ..mcp_main import mcp
 

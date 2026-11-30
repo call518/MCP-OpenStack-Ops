@@ -74,12 +74,12 @@ def test_default_owned_lists_stay_current_project(conn, enabled, service, attr):
 
 # --- all_projects ------------------------------------------------------------
 
-import importlib  # noqa: E402
-import json  # noqa: E402
+import importlib
+import json
 
-from fastmcp.exceptions import ToolError  # noqa: E402
+from fastmcp.exceptions import ToolError
 
-import mcp_openstack_ops.mcp_main  # noqa: E402,F401  Register tools.
+import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools.
 
 
 def _tool(name):

@@ -1,8 +1,9 @@
 """Tool implementation for get_key_manager_quotas."""
 
 import json
-from ..services.key_manager import get_key_manager_quotas as _query
+
 from ..mcp_main import mcp
+from ..services.key_manager import get_key_manager_quotas as _query
 
 
 @mcp.tool()

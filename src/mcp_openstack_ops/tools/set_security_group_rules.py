@@ -1,9 +1,8 @@
 """Tool implementation for project-owned security group rules."""
 
 import json
-from typing import Optional
 
-from ..mcp_main import conditional_tool, _is_modify_operation_allowed
+from ..mcp_main import _is_modify_operation_allowed, conditional_tool
 from ..services.network import set_security_group_rules as _set_security_group_rules
 
 
@@ -14,8 +13,8 @@ async def set_security_group_rules(
     rule_id: str = '',
     direction: str = 'ingress',
     protocol: str = '',
-    port_range_min: Optional[int] = None,
-    port_range_max: Optional[int] = None,
+    port_range_min: int | None = None,
+    port_range_max: int | None = None,
     remote_ip_prefix: str = '',
     remote_group: str = '',
     ether_type: str = 'IPv4',

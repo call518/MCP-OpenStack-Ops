@@ -289,8 +289,10 @@ def test_snapshot_resource_status(monkeypatch, snapshots, name, expected):
 
 @pytest.mark.parametrize('available', [True, False, None])
 def test_availability_zones_read_sdk_state(monkeypatch, available):
+    from openstack.block_storage.v3.availability_zone import (
+        AvailabilityZone as VolumeZone,
+    )
     from openstack.compute.v2.availability_zone import AvailabilityZone as ComputeZone
-    from openstack.block_storage.v3.availability_zone import AvailabilityZone as VolumeZone
 
     conn = Mock()
     state = {'available': available} if available is not None else None

@@ -1,14 +1,17 @@
 """Tool implementation for get_routers."""
 
-from fastmcp.exceptions import ToolError
 import json
 from datetime import datetime
+
+from fastmcp.exceptions import ToolError
+
 from ..connection import CrossProjectReadError, shared_items_scope
 from ..functions import get_routers as _get_routers
 from ..mcp_main import (
     logger,
     mcp,
 )
+
 
 @mcp.tool()
 async def get_routers(all_projects: bool = False) -> str:

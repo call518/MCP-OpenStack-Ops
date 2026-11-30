@@ -15,7 +15,7 @@ import datetime
 import ipaddress
 import itertools
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ..connection import get_openstack_connection
 
@@ -38,7 +38,7 @@ def _is_unavailable(exc: BaseException) -> bool:
     return isinstance(exc, ksa_exceptions.EndpointNotFound)
 
 
-def _failure(operation: str, exc: BaseException) -> Dict[str, Any]:
+def _failure(operation: str, exc: BaseException) -> dict[str, Any]:
     message = KEY_MANAGER_UNAVAILABLE if _is_unavailable(exc) else f'{operation} failed'
     return {'success': False, 'message': message, 'error': str(exc)}
 
@@ -48,7 +48,7 @@ def _check_limit(limit: int) -> None:
         raise ValueError(f'limit must be between 1 and {MAX_LIMIT}')
 
 
-def _ref_id(ref: Optional[str]) -> Optional[str]:
+def _ref_id(ref: str | None) -> str | None:
     return ref.rstrip('/').rsplit('/', 1)[-1] if ref else None
 
 
@@ -63,14 +63,14 @@ def _api(conn: Any, method: str, path: str, **kwargs: Any) -> Any:
     return response.json() if response.content else {}
 
 
-def _secret_dict(data: Dict[str, Any]) -> Dict[str, Any]:
+def _secret_dict(data: dict[str, Any]) -> dict[str, Any]:
     """Keep metadata fields only, so a payload can never be returned."""
     item = {key: data.get(key) for key in SECRET_FIELDS}
     item['id'] = _ref_id(item['secret_ref'])
     return item
 
 
-def _resolve(conn: Any, kind: str, name_or_ref: str) -> Dict[str, Any]:
+def _resolve(conn: Any, kind: str, name_or_ref: str) -> dict[str, Any]:
     """Return the metadata of a secret or container by href, ID or unique name."""
     if not name_or_ref or not name_or_ref.strip():
         raise ValueError(f'{kind} name, ID or href is required')
@@ -96,7 +96,7 @@ def resolve_secret_ref(conn: Any, name_or_ref: str) -> str:
         return _resolve(conn, 'container', value)['container_ref']
 
 
-def _container_dict(data: Dict[str, Any]) -> Dict[str, Any]:
+def _container_dict(data: dict[str, Any]) -> dict[str, Any]:
     return {
         'id': _ref_id(data.get('container_ref')),
         'name': data.get('name'),
@@ -117,7 +117,7 @@ ORDER_FIELDS = (
 )
 
 
-def _order_dict(data: Dict[str, Any]) -> Dict[str, Any]:
+def _order_dict(data: dict[str, Any]) -> dict[str, Any]:
     """Read the raw order: the SDK Order resource drops container_ref."""
     item = {key: data.get(key) for key in ORDER_FIELDS}
     item['meta'] = {k: v for k, v in (item['meta'] or {}).items() if k != 'payload'}
@@ -126,9 +126,9 @@ def _order_dict(data: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _list_raw(conn: Any, collection: str, limit: int,
-              **filters: Any) -> Dict[str, Any]:
+              **filters: Any) -> dict[str, Any]:
     """Page through a Barbican collection with offset/limit up to ``limit`` items."""
-    items: List[Dict[str, Any]] = []
+    items: list[dict[str, Any]] = []
     offset = 0
     while len(items) <= limit:
         params = {**filters, 'offset': offset,
@@ -146,7 +146,7 @@ def _list_raw(conn: Any, collection: str, limit: int,
 # Read operations
 # ---------------------------------------------------------------------------
 
-def get_secrets(name: str = '', secret_type: str = '', limit: int = 100) -> Dict[str, Any]:
+def get_secrets(name: str = '', secret_type: str = '', limit: int = 100) -> dict[str, Any]:
     """List secret metadata in the current project; with name, show one secret."""
     try:
         _check_limit(limit)
@@ -172,7 +172,7 @@ def get_secrets(name: str = '', secret_type: str = '', limit: int = 100) -> Dict
         return _failure('Barbican secret query', exc)
 
 
-def get_secret_containers(name: str = '', limit: int = 100) -> Dict[str, Any]:
+def get_secret_containers(name: str = '', limit: int = 100) -> dict[str, Any]:
     """List containers in the current project; with name, show one container."""
     try:
         _check_limit(limit)
@@ -188,7 +188,7 @@ def get_secret_containers(name: str = '', limit: int = 100) -> Dict[str, Any]:
         return _failure('Barbican container query', exc)
 
 
-def get_secret_orders(order_id: str = '', limit: int = 100) -> Dict[str, Any]:
+def get_secret_orders(order_id: str = '', limit: int = 100) -> dict[str, Any]:
     """List key-generation orders; with order_id (ID or href), show one order."""
     try:
         _check_limit(limit)
@@ -204,7 +204,7 @@ def get_secret_orders(order_id: str = '', limit: int = 100) -> Dict[str, Any]:
         return _failure('Barbican order query', exc)
 
 
-def get_secret_acl(name_or_ref: str, target_type: str = 'secret') -> Dict[str, Any]:
+def get_secret_acl(name_or_ref: str, target_type: str = 'secret') -> dict[str, Any]:
     """Show the read ACL of a secret or container."""
     try:
         conn = get_openstack_connection()
@@ -216,7 +216,7 @@ def get_secret_acl(name_or_ref: str, target_type: str = 'secret') -> Dict[str, A
         return _failure('Barbican ACL query', exc)
 
 
-def get_key_manager_quotas() -> Dict[str, Any]:
+def get_key_manager_quotas() -> dict[str, Any]:
     """Show the effective Barbican quotas of the current project (-1 = unlimited)."""
     try:
         quota = get_openstack_connection().key_manager.get_quota()
@@ -229,7 +229,7 @@ def get_key_manager_quotas() -> Dict[str, Any]:
         return _failure('Barbican quota query', exc)
 
 
-def get_secret_stores() -> Dict[str, Any]:
+def get_secret_stores() -> dict[str, Any]:
     """List secret stores; only clouds with multiple backends enabled serve this."""
     try:
         stores = [{
@@ -251,8 +251,8 @@ def get_secret_stores() -> Dict[str, Any]:
 # Write operations
 # ---------------------------------------------------------------------------
 
-def _self_signed_pkcs12(common_name: str, subject_alt_names: List[str], days: int,
-                        key_size: int) -> Dict[str, Any]:
+def _self_signed_pkcs12(common_name: str, subject_alt_names: list[str], days: int,
+                        key_size: int) -> dict[str, Any]:
     """Build an unencrypted PKCS#12 bundle; the key never leaves this process."""
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
@@ -268,7 +268,7 @@ def _self_signed_pkcs12(common_name: str, subject_alt_names: List[str], days: in
             names.append(x509.DNSName(value))
     key = rsa.generate_private_key(public_exponent=65537, key_size=key_size)
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)])
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     builder = (x509.CertificateBuilder()
                .subject_name(subject).issuer_name(subject)
                .public_key(key.public_key())
@@ -292,8 +292,8 @@ def _self_signed_pkcs12(common_name: str, subject_alt_names: List[str], days: in
 
 
 def set_secret(action: str, name: str = '', common_name: str = '',
-               subject_alt_names: Optional[List[str]] = None, days: int = 365,
-               key_size: int = 2048, expiration: str = '') -> Dict[str, Any]:
+               subject_alt_names: list[str] | None = None, days: int = 365,
+               key_size: int = 2048, expiration: str = '') -> dict[str, Any]:
     """Create a self-signed TLS secret or delete a secret.
 
     No action accepts a payload: uploading user key material would pass it
@@ -344,7 +344,7 @@ CONTAINER_TYPES = {'generic', 'certificate', 'rsa'}
 
 
 def set_secret_container(action: str, name: str = '', container_type: str = 'generic',
-                         secret_refs: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+                         secret_refs: dict[str, str] | None = None) -> dict[str, Any]:
     """Create a container from existing secrets or delete a container."""
     try:
         action = (action or '').lower()
@@ -385,7 +385,7 @@ ORDER_DEFAULTS = {
 
 def set_secret_order(action: str, order_id: str = '', order_type: str = 'key',
                      name: str = '', algorithm: str = '', bit_length: int = 0,
-                     mode: str = '', expiration: str = '') -> Dict[str, Any]:
+                     mode: str = '', expiration: str = '') -> dict[str, Any]:
     """Order Barbican to generate a key inside Barbican, or delete an order.
 
     The generated key stays in Barbican; only references are returned.
@@ -424,7 +424,7 @@ def set_secret_order(action: str, order_id: str = '', order_type: str = 'key',
         return _failure('Barbican order operation', exc)
 
 
-def _acl_target(conn: Any, name_or_ref: str, target_type: str) -> Dict[str, Any]:
+def _acl_target(conn: Any, name_or_ref: str, target_type: str) -> dict[str, Any]:
     if target_type not in {'secret', 'container'}:
         raise ValueError('target_type must be secret or container')
     data = _resolve(conn, target_type, name_or_ref)
@@ -434,8 +434,8 @@ def _acl_target(conn: Any, name_or_ref: str, target_type: str) -> Dict[str, Any]
 
 
 def set_secret_acl(action: str, name_or_ref: str, target_type: str = 'secret',
-                   users: Optional[List[str]] = None,
-                   project_access: Optional[bool] = None) -> Dict[str, Any]:
+                   users: list[str] | None = None,
+                   project_access: bool | None = None) -> dict[str, Any]:
     """Change the read ACL of a secret or container.
 
     add_users/remove_users edit the user list, set replaces it (and optionally
@@ -453,7 +453,7 @@ def set_secret_acl(action: str, name_or_ref: str, target_type: str = 'secret',
         if action == 'delete':
             _api(conn, 'delete', path)
         elif action == 'set':
-            read: Dict[str, Any] = {'users': list(users or [])}
+            read: dict[str, Any] = {'users': list(users or [])}
             if project_access is not None:
                 read['project-access'] = project_access
             _api(conn, 'put', path, json={'read': read})

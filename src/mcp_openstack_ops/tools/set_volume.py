@@ -1,6 +1,5 @@
 """Tool implementation for set_volume."""
 
-from typing import Optional
 
 from ..functions import set_volume as _set_volume
 from ..mcp_main import (
@@ -23,7 +22,7 @@ async def set_volume(volume_names: str, action: str, size: int = 1, instance_nam
                    lock_volume: bool = False, source_snapshot: str = "",
                    image_name: str = "", disk_format: str = "",
                    container_format: str = "", visibility: str = "",
-                   protected: Optional[bool] = None) -> str:
+                   protected: bool | None = None) -> str:
     """
     Changes project-scoped OpenStack volumes and attachments.
     Supports both single volume and bulk operations. To list volumes, use
@@ -222,7 +221,7 @@ async def set_volume(volume_names: str, action: str, size: int = 1, instance_nam
                         
                 except Exception as e:
                     failures.append(volume_name)
-                    results.append(f"✗ {volume_name}: {str(e)}")
+                    results.append(f"✗ {volume_name}: {e!s}")
             
             # Post-action status verification for all processed volumes
             logger.info("Verifying post-action status for volumes")
@@ -261,6 +260,6 @@ async def set_volume(volume_names: str, action: str, size: int = 1, instance_nam
             return "\n".join(summary_parts)
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage volume(s) '{volume_names}' - {str(e)}"
+        error_msg = f"Error: Failed to manage volume(s) '{volume_names}' - {e!s}"
         logger.error(error_msg)
         return error_msg

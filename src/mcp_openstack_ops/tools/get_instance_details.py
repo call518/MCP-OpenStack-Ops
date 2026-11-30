@@ -1,16 +1,17 @@
 """Tool implementation for get_instance_details."""
 
+import json
+from datetime import datetime
 from functools import partial
 
 from anyio import to_thread
 
-import json
-from datetime import datetime
 from ..functions import get_instance_details as _get_instance_details
 from ..mcp_main import (
     logger,
     mcp,
 )
+
 
 @mcp.tool()
 async def get_instance_details(
@@ -127,6 +128,6 @@ async def get_instance_details(
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except Exception as e:
-        error_msg = f"Error: Failed to fetch instance details - {str(e)}"
+        error_msg = f"Error: Failed to fetch instance details - {e!s}"
         logger.error(error_msg)
         return error_msg

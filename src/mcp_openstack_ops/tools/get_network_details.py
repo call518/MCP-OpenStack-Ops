@@ -1,19 +1,19 @@
 """Tool implementation for get_network_details."""
 
+import json
+from datetime import datetime
 from functools import partial
 
 from anyio import to_thread
-
 from fastmcp.exceptions import ToolError
 
-import json
-from datetime import datetime
 from ..connection import CrossProjectReadError, shared_items_scope
 from ..functions import get_network_details as _get_network_details
 from ..mcp_main import (
     logger,
     mcp,
 )
+
 
 @mcp.tool()
 async def get_network_details(network_name: str = "all", all_projects: bool = False) -> str:

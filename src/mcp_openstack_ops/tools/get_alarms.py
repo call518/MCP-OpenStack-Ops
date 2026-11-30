@@ -1,8 +1,9 @@
 """Tool implementation for get_alarms."""
 
 import json
-from ..services.alarms import set_alarms as _query
+
 from ..mcp_main import mcp
+from ..services.alarms import set_alarms as _query
 
 
 @mcp.tool()

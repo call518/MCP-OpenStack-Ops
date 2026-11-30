@@ -1,9 +1,11 @@
 """Tool implementation for set_instance."""
 
 import json
-from typing import Optional
+
 from ..functions import (
     get_instance_by_name as _get_instance_by_name,
+)
+from ..functions import (
     set_instance as _set_instance,
 )
 from ..mcp_main import (
@@ -34,25 +36,25 @@ async def set_instance(
     flavor_contains: str = "",
     image_contains: str = "",
     # Instance creation/modification parameters
-    flavor: Optional[str] = None,
-    image: Optional[str] = None,
-    networks: Optional[str] = None,
-    security_groups: Optional[str] = None,
-    key_name: Optional[str] = None,
-    availability_zone: Optional[str] = None,
+    flavor: str | None = None,
+    image: str | None = None,
+    networks: str | None = None,
+    security_groups: str | None = None,
+    key_name: str | None = None,
+    availability_zone: str | None = None,
     force: bool = False,
     reboot_type: str = "SOFT",
-    snapshot_name: Optional[str] = None,
+    snapshot_name: str | None = None,
     metadata: str = "{}",
     console_type: str = "novnc",
-    rescue_image_id: Optional[str] = None,
-    new_name: Optional[str] = None,
+    rescue_image_id: str | None = None,
+    new_name: str | None = None,
     preserve_ephemeral: bool = False,
     boot_from_volume: bool = False,
-    volume_size: Optional[int] = None,
-    volume_type: Optional[str] = None,
+    volume_size: int | None = None,
+    volume_type: str | None = None,
     delete_on_termination: bool = True,
-    boot_volume: Optional[str] = None,
+    boot_volume: str | None = None,
 ) -> str:
     """
     Manage OpenStack instance lifecycle operations. To list or show
@@ -308,7 +310,7 @@ async def set_instance(
                 else:
                     post_status = 'Not Found'
             except Exception as e:
-                post_status = f'Status Check Failed: {str(e)}'
+                post_status = f'Status Check Failed: {e!s}'
             
             # Use centralized result handling with enhanced status info
             details = {
@@ -366,7 +368,7 @@ async def set_instance(
                         
                 except Exception as e:
                     failures.append(instance_name)
-                    results.append(f"✗ {instance_name}: {str(e)}")
+                    results.append(f"✗ {instance_name}: {e!s}")
             
             # Post-action status verification for all processed instances
             logger.info("Verifying post-action status for instances")
@@ -386,7 +388,7 @@ async def set_instance(
                     else:
                         post_action_status[instance_name] = 'Not Found'
                 except Exception as e:
-                    post_action_status[instance_name] = f'Status Check Failed: {str(e)}'
+                    post_action_status[instance_name] = f'Status Check Failed: {e!s}'
             
             # Prepare summary with post-action status
             summary_parts = [
@@ -414,6 +416,6 @@ async def set_instance(
             return "\n".join(summary_parts)
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage instance(s) '{instance_names}' - {str(e)}"
+        error_msg = f"Error: Failed to manage instance(s) '{instance_names}' - {e!s}"
         logger.error(error_msg)
         return error_msg

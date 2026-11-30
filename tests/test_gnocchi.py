@@ -1,6 +1,6 @@
 """Unit tests for read-only, project-scoped Gnocchi operations."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -103,7 +103,7 @@ def test_metric_by_id_checks_project_ownership(client, found, ok):
 
 
 def test_measures_return_latest_rows(client):
-    stamp = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    stamp = datetime(2026, 1, 1, tzinfo=UTC)
     client.metric.get.return_value = {"id": "m-cpu"}
     client.metric.get_measures.return_value = [
         (stamp, 300.0, 1.0), ("2026-01-01T00:05:00+00:00", 300.0, 2.0)]
@@ -135,7 +135,7 @@ def test_service_info_rejects_unknown_section(client):
     client.factory.assert_not_called()
 
 
-STAMP = datetime(2026, 1, 1, tzinfo=timezone.utc)
+STAMP = datetime(2026, 1, 1, tzinfo=UTC)
 PER_RESOURCE = {
     "measures": {
         "res-a": {"cpu": {"rate:mean": [(STAMP, 300.0, 5.0)]}},

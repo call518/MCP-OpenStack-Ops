@@ -5,7 +5,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from mcp_openstack_ops import connection, settings, user_connection as users
+from mcp_openstack_ops import connection, settings
+from mcp_openstack_ops import user_connection as users
 from mcp_openstack_ops.services import storage
 
 CONFIGURED_SERVICES = (

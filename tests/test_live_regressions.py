@@ -6,17 +6,23 @@ from types import SimpleNamespace
 from unittest.mock import Mock, create_autospec
 
 import pytest
-from openstack.exceptions import NotFoundException
 from openstack.compute.v2._proxy import Proxy as ComputeProxy
-from openstack.compute.v2.server import Server
 from openstack.compute.v2.hypervisor import Hypervisor
+from openstack.compute.v2.server import Server
+from openstack.exceptions import NotFoundException
 from openstack.network.v2._proxy import Proxy as NetworkProxy
 from openstack.orchestration.v1._proxy import Proxy as HeatProxy
 from openstack.orchestration.v1.stack import Stack
 
-from mcp_openstack_ops import connection, functions
-from mcp_openstack_ops.services import compute, identity, monitoring, network, orchestration
 import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools before importing tool modules.
+from mcp_openstack_ops import connection, functions
+from mcp_openstack_ops.services import (
+    compute,
+    identity,
+    monitoring,
+    network,
+    orchestration,
+)
 
 
 async def invoke(name, **kwargs):

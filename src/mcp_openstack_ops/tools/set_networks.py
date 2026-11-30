@@ -2,6 +2,8 @@
 
 from ..functions import (
     get_network_details as _get_network_details,
+)
+from ..functions import (
     set_networks as _set_networks,
 )
 from ..mcp_main import (
@@ -236,7 +238,7 @@ async def set_networks(
                         
                 except Exception as e:
                     failures.append(network_name)
-                    results.append(f"✗ {network_name}: {str(e)}")
+                    results.append(f"✗ {network_name}: {e!s}")
             
             # Post-action status verification for all processed networks
             logger.info("Verifying post-action status for networks")
@@ -275,6 +277,6 @@ async def set_networks(
             return "\n".join(summary_parts)
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage network(s) - {str(e)}"
+        error_msg = f"Error: Failed to manage network(s) - {e!s}"
         logger.error(error_msg)
         return error_msg

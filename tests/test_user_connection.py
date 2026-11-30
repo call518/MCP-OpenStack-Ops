@@ -9,7 +9,8 @@ import httpx
 import pytest
 from keystoneauth1 import exceptions
 
-from mcp_openstack_ops import connection, user_connection as users
+from mcp_openstack_ops import connection
+from mcp_openstack_ops import user_connection as users
 
 
 @pytest.fixture(autouse=True)
@@ -482,16 +483,15 @@ async def test_real_mcp_http_tools_receive_request_identity(monkeypatch):
         stateless_http=True, json_response=True,
         middleware=[Middleware(users.UserConnectionMiddleware)],
     )
-    async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="https://mcp.example",
-        ) as client:
-            async def call(name):
-                return await client.post("/mcp", headers={
-                    **headers(name), "Accept": "application/json, text/event-stream",
-                }, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                         "params": {"name": "who_am_i", "arguments": {}}})
-            replies = await asyncio.gather(call("alice"), call("bob"))
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://mcp.example",
+    ) as client:
+        async def call(name):
+            return await client.post("/mcp", headers={
+                **headers(name), "Accept": "application/json, text/event-stream",
+            }, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                     "params": {"name": "who_am_i", "arguments": {}}})
+        replies = await asyncio.gather(call("alice"), call("bob"))
     for name, reply in zip(("alice", "bob"), replies):
         assert reply.status_code == 200, reply.text
         assert reply.json()["result"]["content"][0]["text"] == f"project-{name}"

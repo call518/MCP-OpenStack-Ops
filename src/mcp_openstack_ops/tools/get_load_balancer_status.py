@@ -1,11 +1,14 @@
 """Tool implementation for get_load_balancer_status."""
 
 import json
+
+from ..mcp_main import mcp
 from ..services.load_balancer import (
     set_load_balancer as _lb_query,
+)
+from ..services.load_balancer import (
     set_load_balancer_listener as _listener_query,
 )
-from ..mcp_main import mcp
 
 
 @mcp.tool()

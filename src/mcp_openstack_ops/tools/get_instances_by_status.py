@@ -1,20 +1,20 @@
 """Tool implementation for get_instances_by_status."""
 
+import json
+from datetime import datetime
 from functools import partial
 
 from anyio import to_thread
-
 from fastmcp.exceptions import ToolError
 
-import json
-from datetime import datetime
-from ..functions import get_instances_by_status as _get_instances_by_status
 from ..connection import CrossProjectReadError, cross_project_items_scope
-from ..services.compute import NOVA_SERVER_STATUSES
+from ..functions import get_instances_by_status as _get_instances_by_status
 from ..mcp_main import (
     logger,
     mcp,
 )
+from ..services.compute import NOVA_SERVER_STATUSES
+
 
 @mcp.tool()
 async def get_instances_by_status(status: str, all_projects: bool = False) -> str:

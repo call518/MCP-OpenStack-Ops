@@ -1,7 +1,6 @@
 """Tool implementation for set_network_qos_policies."""
 
 import json
-from typing import Optional
 
 from ..functions import set_network_qos_policies as _set_network_qos_policies
 from ..mcp_main import (
@@ -24,8 +23,8 @@ MODIFY_ACTIONS = {
 async def set_network_qos_policies(
     action: str,
     policy_name: str = "",
-    description: Optional[str] = None,
-    shared: Optional[bool] = None,
+    description: str | None = None,
+    shared: bool | None = None,
     new_name: str = "",
     rule_type: str = "",
     rule_id: str = "",
@@ -87,7 +86,7 @@ async def set_network_qos_policies(
     except json.JSONDecodeError as e:
         return json.dumps({
             'success': False,
-            'message': f'Invalid JSON in rule parameter: {str(e)}',
+            'message': f'Invalid JSON in rule parameter: {e!s}',
             'error': str(e)
         }, indent=2)
 
@@ -108,6 +107,6 @@ async def set_network_qos_policies(
     except Exception as e:
         return json.dumps({
             'success': False,
-            'message': f'Failed to manage network QoS policy: {str(e)}',
+            'message': f'Failed to manage network QoS policy: {e!s}',
             'error': str(e)
         }, indent=2)

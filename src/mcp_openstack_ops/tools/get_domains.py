@@ -1,8 +1,9 @@
 """Tool implementation for get_domains."""
 
 import json
-from ..services.identity import set_domains as _query
+
 from ..mcp_main import mcp
+from ..services.identity import set_domains as _query
 
 
 @mcp.tool()

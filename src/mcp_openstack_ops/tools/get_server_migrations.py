@@ -1,8 +1,9 @@
 """Tool implementation for get_server_migrations."""
 
 import json
-from ..services.compute import set_server_migration as _query
+
 from ..mcp_main import mcp
+from ..services.compute import set_server_migration as _query
 
 
 @mcp.tool()

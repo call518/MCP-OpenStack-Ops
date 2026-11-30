@@ -18,9 +18,9 @@ from openstack.block_storage.v3.volume import Volume
 from openstack.image.v2._proxy import Proxy as ImageProxy
 from openstack.image.v2.image import Image
 
+import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools first.
 from mcp_openstack_ops import connection
 from mcp_openstack_ops.services import storage
-import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools first.
 
 
 @pytest.fixture

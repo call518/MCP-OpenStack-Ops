@@ -12,16 +12,18 @@ Added Project Isolation Security Features:
 
 import logging
 import os
-from typing import Optional, Any, Dict
+from typing import Any
+
 from dotenv import load_dotenv
 from openstack import connection
+
 from . import settings, user_connection
 
 # Configure logging
 logger = logging.getLogger(__name__)
 
 # Global connection cache
-_connection_cache: Optional[connection.Connection] = None
+_connection_cache: connection.Connection | None = None
 
 
 def get_openstack_connection():
@@ -85,7 +87,7 @@ def get_openstack_connection():
     source = settings.endpoint_source()
     interface = settings.endpoint_interface()
     auth_endpoint = f"{os_auth_protocol}://{os_auth_host}:{os_auth_port}"
-    endpoints: Dict[str, str] = {"identity_endpoint": auth_endpoint}
+    endpoints: dict[str, str] = {"identity_endpoint": auth_endpoint}
     if source == "configured":
         # Note: OS_AUTH_PORT is used for Identity service endpoint
         compute_port = os.environ.get("OS_COMPUTE_PORT", "8774")
@@ -252,7 +254,7 @@ def raise_if_cross_project_denied(exc: BaseException) -> None:
         raise CrossProjectReadError(CROSS_PROJECT_READ_DENIED) from None
 
 
-def get_project_names(conn: Any) -> Dict[str, str]:
+def get_project_names(conn: Any) -> dict[str, str]:
     """Map project IDs to names; empty when the credential cannot list projects."""
     try:
         return {project.id: project.name for project in conn.identity.projects()}
@@ -261,7 +263,7 @@ def get_project_names(conn: Any) -> Dict[str, str]:
         return {}
 
 
-def cross_project_scope(project_ids: Any, current_project_id: str) -> Dict[str, Any]:
+def cross_project_scope(project_ids: Any, current_project_id: str) -> dict[str, Any]:
     """Describe the projects in a cross-project result.
 
     OpenStack services may silently narrow an unauthorized all-projects request
@@ -269,7 +271,7 @@ def cross_project_scope(project_ids: Any, current_project_id: str) -> Dict[str, 
     flagged instead of being presented as the whole cloud.
     """
     projects = sorted({pid for pid in project_ids if pid})
-    scope: Dict[str, Any] = {
+    scope: dict[str, Any] = {
         'all_projects': True,
         'projects_in_result': len(projects),
     }
@@ -278,13 +280,13 @@ def cross_project_scope(project_ids: Any, current_project_id: str) -> Dict[str, 
     return scope
 
 
-def cross_project_items_scope(items: Any) -> Dict[str, Any]:
+def cross_project_items_scope(items: Any) -> dict[str, Any]:
     """cross_project_scope for result rows that carry a project_id."""
     return cross_project_scope((item.get('project_id') for item in items),
                                get_current_project_id())
 
 
-def shared_items_scope(items: Any) -> Dict[str, Any]:
+def shared_items_scope(items: Any) -> dict[str, Any]:
     """cross_project_scope for services that show shared resources to everyone.
 
     Neutron and Glance have no all-projects flag and never deny a list: they
@@ -361,7 +363,7 @@ def validate_resource_ownership(resource: Any, resource_type: str = "resource") 
         return False
 
 
-def find_resource_by_name_or_id(resources, name_or_id: str, resource_type: str = "resource") -> Optional[Any]:
+def find_resource_by_name_or_id(resources, name_or_id: str, resource_type: str = "resource") -> Any | None:
     """
     Find a resource by name or ID, ensuring it belongs to the current project.
     

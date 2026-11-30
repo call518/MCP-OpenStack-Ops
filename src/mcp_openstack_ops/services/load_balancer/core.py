@@ -7,7 +7,8 @@ creation, deletion, and basic load balancer operations.
 
 import logging
 from datetime import datetime
-from typing import Dict, Any
+from typing import Any
+
 from ...connection import get_openstack_connection
 from ..network import find_usable_qos_policy
 from .listeners import listener_belongs_to_load_balancer
@@ -28,7 +29,7 @@ VIP_QOS_UNSET_WARNING = (
 
 
 def get_load_balancer_list(limit: int = 50, offset: int = 0, include_all: bool = False,
-                           all_projects: bool = False) -> Dict[str, Any]:
+                           all_projects: bool = False) -> dict[str, Any]:
     """
     Get list of load balancers with comprehensive details for current project.
 
@@ -45,7 +46,9 @@ def get_load_balancer_list(limit: int = 50, offset: int = 0, include_all: bool =
         Dictionary containing load balancers list with details for current project
     """
     from ...connection import (
-        CROSS_PROJECT_READ_DISABLED, cross_project_read_enabled, cross_project_scope,
+        CROSS_PROJECT_READ_DISABLED,
+        cross_project_read_enabled,
+        cross_project_scope,
         get_project_names,
     )
     if all_projects and not cross_project_read_enabled():
@@ -129,7 +132,7 @@ def get_load_balancer_list(limit: int = 50, offset: int = 0, include_all: bool =
                     'provisioning_status': getattr(lb, 'provisioning_status', None),
                     'operating_status': getattr(lb, 'operating_status', None),
                     'project_id': getattr(lb, 'project_id', current_project_id),
-                    'error': f'Failed to fetch details: {str(e)}'
+                    'error': f'Failed to fetch details: {e!s}'
                 })
         
         end_time = datetime.now()
@@ -165,12 +168,12 @@ def get_load_balancer_list(limit: int = 50, offset: int = 0, include_all: bool =
         logger.error(f"Failed to get load balancers: {e}")
         return {
             'success': False,
-            'message': f'Failed to get load balancers: {str(e)}',
+            'message': f'Failed to get load balancers: {e!s}',
             'error': str(e)
         }
 
 
-def get_load_balancer_details(lb_name_or_id: str) -> Dict[str, Any]:
+def get_load_balancer_details(lb_name_or_id: str) -> dict[str, Any]:
     """
     Get detailed information about a specific load balancer.
     
@@ -270,12 +273,12 @@ def get_load_balancer_details(lb_name_or_id: str) -> Dict[str, Any]:
         logger.error(f"Failed to get load balancer details: {e}")
         return {
             'success': False,
-            'message': f'Failed to get load balancer details: {str(e)}',
+            'message': f'Failed to get load balancer details: {e!s}',
             'error': str(e)
         }
 
 
-def set_load_balancer(action: str, **kwargs) -> Dict[str, Any]:
+def set_load_balancer(action: str, **kwargs) -> dict[str, Any]:
     """
     Comprehensive load balancer management operations.
     
@@ -479,7 +482,7 @@ def set_load_balancer(action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to trigger failover: {str(e)}'
+                    'message': f'Failed to trigger failover: {e!s}'
                 }
         
         elif action == "stats":
@@ -512,7 +515,7 @@ def set_load_balancer(action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to get load balancer statistics: {str(e)}'
+                    'message': f'Failed to get load balancer statistics: {e!s}'
                 }
         
         elif action == "status":
@@ -540,7 +543,7 @@ def set_load_balancer(action: str, **kwargs) -> Dict[str, Any]:
             except Exception as e:
                 return {
                     'success': False,
-                    'message': f'Failed to get load balancer status tree: {str(e)}'
+                    'message': f'Failed to get load balancer status tree: {e!s}'
                 }
             return {
                 'success': True,
@@ -565,6 +568,6 @@ def set_load_balancer(action: str, **kwargs) -> Dict[str, Any]:
         logger.error(f"Failed to manage load balancer: {e}")
         return {
             'success': False,
-            'message': f'Failed to manage load balancer: {str(e)}',
+            'message': f'Failed to manage load balancer: {e!s}',
             'error': str(e)
         }

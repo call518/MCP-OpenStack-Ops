@@ -22,8 +22,8 @@ from openstack.network.v2._proxy import Proxy as NetworkProxy
 from openstack.network.v2.network import Network
 from openstack.network.v2.port import Port
 
-from mcp_openstack_ops import connection, functions
 import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools first.
+from mcp_openstack_ops import connection, functions
 from mcp_openstack_ops.services import compute
 
 

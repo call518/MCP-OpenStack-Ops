@@ -129,6 +129,6 @@ async def set_quota(
         )
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage quota - {str(e)}"
+        error_msg = f"Error: Failed to manage quota - {e!s}"
         logger.error(error_msg)
         return error_msg

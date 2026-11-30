@@ -2,7 +2,7 @@
 
 import json
 from datetime import datetime
-from typing import Optional
+
 from ..mcp_main import (
     _read_action_error,
     conditional_tool,
@@ -20,9 +20,9 @@ async def set_load_balancer_pool_member(
     name: str = "",
     address: str = "",
     protocol_port: int = 0,
-    weight: Optional[int] = None,
-    admin_state_up: Optional[bool] = None,
-    backup: Optional[bool] = None,
+    weight: int | None = None,
+    admin_state_up: bool | None = None,
+    backup: bool | None = None,
     monitor_address: str = "",
     monitor_port: int = 0
 ) -> str:
@@ -88,7 +88,7 @@ async def set_load_balancer_pool_member(
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:
-        error_msg = f"Error: Failed to manage pool member - {str(e)}"
+        error_msg = f"Error: Failed to manage pool member - {e!s}"
         logger.error(error_msg)
         return json.dumps({
             "timestamp": datetime.now().isoformat(),

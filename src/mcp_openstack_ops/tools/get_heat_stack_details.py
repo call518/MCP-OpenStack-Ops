@@ -1,8 +1,9 @@
 """Tool implementation for get_heat_stack_details."""
 
 import json
-from ..services.orchestration import get_heat_stack_details as _query
+
 from ..mcp_main import mcp
+from ..services.orchestration import get_heat_stack_details as _query
 
 
 @mcp.tool()

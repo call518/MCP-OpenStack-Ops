@@ -19,8 +19,8 @@ from openstack.image.v2.image import Image
 from openstack.network.v2._proxy import Proxy as NetworkProxy
 from openstack.network.v2.network import Network
 
-from mcp_openstack_ops import connection
 import mcp_openstack_ops.mcp_main  # noqa: F401  Register tools first.
+from mcp_openstack_ops import connection
 from mcp_openstack_ops.services import compute
 
 

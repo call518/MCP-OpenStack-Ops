@@ -2,12 +2,14 @@
 
 import json
 from datetime import datetime
+
 from ..connection import cross_project_items_scope
 from ..functions import get_heat_stacks as _get_heat_stacks
 from ..mcp_main import (
     logger,
     mcp,
 )
+
 
 @mcp.tool()
 async def get_heat_stacks(all_projects: bool = False) -> str:
@@ -50,6 +52,6 @@ async def get_heat_stacks(all_projects: bool = False) -> str:
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except Exception as e:
-        error_msg = f"Error: Failed to fetch Heat stacks - {str(e)}"
+        error_msg = f"Error: Failed to fetch Heat stacks - {e!s}"
         logger.error(error_msg)
         return error_msg
