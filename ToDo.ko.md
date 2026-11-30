@@ -80,6 +80,25 @@ Neutron RBAC(`openstack network rbac create --type qos_policy --action access_as
 | 범위 | 대상이 다른 프로젝트의 ID라서 변경 도구의 현재 프로젝트 범위를 넘음. 이를 어떻게 받고 검증할지 결정 필요 |
 | 영향 | 정책의 규칙을 바꾸면 이를 쓰는 대상 프로젝트의 리소스에 즉시 적용됨. 대상 프로젝트가 정책을 쓰는 동안에는 Neutron이 항목 삭제를 거부함 |
 
+## 인스턴스 user-data
+
+- [ ] **인스턴스 생성 시 user-data(customization script) 전달 (보류, 미결정)**
+
+`set_instance`에는 `user_data` 파라미터가 없어서 클라이언트가 customization
+script를 넘길 수 없습니다. 목표는 사용자가 요청문에 직접 준 전문만 쓰고, LLM은
+오류 지적만 하며 내용을 작성하거나 바꾸지 않게 하는 것입니다. 서버는 이를 강제할 수
+없습니다. 서버는 LLM이 채운 도구 인자만 받고 사용자 요청문은 받지 못하므로, 사용자가
+준 스크립트와 LLM이 쓴 스크립트를 구분할 수 없습니다. 스크립트는 인스턴스 안에서
+root로 실행됩니다. 전제 조건 없이 확실하게 통제할 방법이 없어 보류합니다.
+
+| 항목 | 내용 |
+|---|---|
+| 규칙만 적용 | Docstring과 server instructions: 사용자가 전문을 준 경우에만 `user_data`를 넘기고, 작성·보완·수정하지 않으며, 오류는 알리고 고친 전문을 다시 받음. 권고일 뿐이며 모델 오동작이나 프롬프트 인젝션으로 우회됨 |
+| 규칙 + 확인 | 생성 전에 서버가 받은 스크립트를 MCP elicitation으로 사용자에게 보여 주고(fastmcp 4.2.6에 `ctx.elicit()` 있음) 승인할 때만 생성. 승인 응답은 LLM을 거치지 않음. Claude Desktop과 OpenWebUI의 elicitation 지원은 미확인 |
+| 등록된 스크립트 | 운영자가 서버 쪽 디렉터리에 둔 스크립트의 이름만 받음. LLM이 내용을 넣을 수 없음. 서버에 파일 배치와 경로 검증 필요 |
+| 구현 참고 | `services/compute.py`는 이미 `kwargs['user_data']`를 `conn.compute.create_server`로 넘기지만, 이를 채우는 도구가 없음. proxy 호출은 base64 인코딩을 하지 않으므로(cloud 계층만 함) Nova가 평문을 거부할 가능성이 높음. live 미확인. Nova 제한: 인코딩 후 65,535 bytes. 내용은 로그에 남기지 않음 |
+| 기타 위험 | user-data는 metadata service와 관리자 API에서 평문으로 읽히므로 secret을 넣으면 안 됨. 요청 수락이나 `ACTIVE` 상태가 스크립트 실행 성공을 뜻하지 않음(이미지의 cloud-init에 달림). 여러 대 생성 시 모든 인스턴스가 같은 스크립트를 받음 |
+
 ## 서비스 상태 보고
 
 - [ ] **서비스 목록 API가 없는 서비스의 상태 보고**

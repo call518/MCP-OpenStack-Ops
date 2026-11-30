@@ -84,6 +84,26 @@ Glance image members, needs Neutron RBAC
 | Scope | The target is another project's ID, which goes beyond the current-project scope of the modification tools; decide how to accept and validate it |
 | Effect | Rule changes on the policy apply at once to the target projects' resources that use it; Neutron refuses to remove an entry while a target project uses the policy |
 
+## Instance user-data
+
+- [ ] **Pass user-data (customization script) at instance creation (on hold, undecided)**
+
+`set_instance` has no `user_data` parameter, so clients cannot pass a
+customization script. The goal is to use only a script that the user gives in
+full in the request, with the LLM limited to pointing out errors, never
+writing or changing it. The server cannot enforce this: it receives only the
+tool arguments the LLM fills in, never the user's request, so it cannot tell a
+user's script from one the LLM wrote. The script runs as root in the instance.
+On hold because no option gives reliable control without a precondition.
+
+| Item | Detail |
+|---|---|
+| Rule only | Docstring and server instructions: pass `user_data` only when the user gave the full text; never write, complete, or fix it; report errors and ask for a corrected text. Advisory only; a misbehaving model or prompt injection bypasses it |
+| Rule + confirmation | Before creating, the server shows the received script to the user through MCP elicitation (`ctx.elicit()` exists in fastmcp 4.2.6) and creates only on approval; the answer does not pass through the LLM. Elicitation support in Claude Desktop and OpenWebUI is unverified |
+| Registered scripts | The tool accepts only the name of a script an operator placed in a server-side directory; the LLM cannot supply content. Needs file placement on the server and path validation |
+| Implementation notes | `services/compute.py` already forwards `kwargs['user_data']` to `conn.compute.create_server`, but no tool sets it. The proxy call does not base64-encode it (only the cloud layer does), so Nova would likely reject plain text; not checked live. Nova limit: 65,535 bytes after encoding. Never log the content |
+| Other risks | User-data is readable in plain text through the metadata service and the admin API, so it must not carry secrets. An accepted request or `ACTIVE` state does not confirm the script ran; that depends on cloud-init in the image. A multi-instance create gives every instance the same script |
+
 ## Service status reporting
 
 - [ ] **Report the state of services that have no service list API**
