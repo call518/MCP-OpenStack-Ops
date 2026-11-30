@@ -1061,3 +1061,17 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
     사이의 API 변경으로 깨진 도구는 없었습니다. 테스트 리소스는 모두 삭제되어 없음을
     확인했고, network agent는 다시 활성화했으며 Barbican 설정은 복원했습니다. 이 full
     run은 이 리비전에 등록된 모든 도구를 다룹니다.
+- **ruff 도입 뒤 로컬 단위 테스트 (2026-11-30, 커밋 `8790245`, `44c18e9`, `ba80ee6`,
+  이어서 `ba80ee6` 기반의 커밋 전 작업 트리):** ruff 0.17.6을 `BLE001`을 뺀 기본
+  규칙으로 `dev` extra에 추가했습니다. ruff가 보고한 죽은 코드를 지우고, 안전한 자동
+  수정을 적용했으며(172개 파일의 808건), `set_image`, `set_instance`, `set_keypair`,
+  `set_networks`, `set_snapshot`, `set_volume`이 리소스 상태를 읽기 전에 호출하던
+  `time.sleep(2)` 10곳을 `await anyio.sleep(2)`로 바꿨습니다. 요청은 여전히 2초를
+  기다리지만 그동안 이벤트 루프가 다른 요청을 처리합니다(이 도구들의 OpenStack 호출은
+  여전히 이벤트 루프에서 실행됨). 단계마다 등록 도구(`ALLOW_MODIFY_OPERATIONS=true`일 때
+  128개, 아닐 때 72개)와 입력 schema를 직전 커밋과 비교했고 바뀌지 않았습니다. CI 명령
+  `uv run --locked --extra dev python -m pytest -q tests`로 앞의 세 단계 뒤에는 각각
+  895/895, sleep 변경 뒤에는 897/897 (100%), 실패와 skip 없음. `tests/` 밖의
+  `test_project_isolation.py`는 매번 1/1 통과. 새 테스트 2건은 `ba80ee6`에서
+  실패했습니다. ruff는 경우마다 판단이 필요한 지적 59건을 보고합니다. 이 변경 뒤 live
+  check는 실행하지 않았습니다.

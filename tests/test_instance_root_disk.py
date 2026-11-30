@@ -6,7 +6,7 @@ create arguments are checked against the real ``Server`` resource.
 
 import importlib
 from types import SimpleNamespace
-from unittest.mock import Mock, create_autospec
+from unittest.mock import AsyncMock, Mock, create_autospec
 
 import pytest
 from openstack.block_storage.v3._proxy import Proxy as BlockStorageProxy
@@ -144,7 +144,7 @@ def _tool(monkeypatch):
     service = Mock(return_value={'success': True, 'message': 'started'})
     monkeypatch.setattr(module, '_set_instance', service)
     monkeypatch.setattr(module, '_get_instance_by_name', Mock(return_value=None))
-    monkeypatch.setattr('time.sleep', lambda _: None)
+    monkeypatch.setattr(module.anyio, 'sleep', AsyncMock())
     tool = module.set_instance
     return getattr(tool, 'fn', tool), service
 

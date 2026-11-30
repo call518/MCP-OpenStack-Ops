@@ -1,5 +1,7 @@
 """Tool implementation for set_snapshot."""
 
+import anyio
+
 from ..functions import (
     get_volume_snapshots as _get_volume_snapshots,
 )
@@ -170,8 +172,7 @@ async def set_snapshot(
             result = _set_snapshot(name_list[0].strip(), action, **kwargs)
             
             # Post-action status verification for single snapshot
-            import time
-            time.sleep(2)  # Allow time for OpenStack operation to complete
+            await anyio.sleep(2)  # Allow time for OpenStack operation to complete
             
             post_status = _get_resource_status_by_name("snapshot", name_list[0].strip())
             
@@ -233,8 +234,7 @@ async def set_snapshot(
             post_action_status = {}
             
             # Allow some time for OpenStack operations to complete
-            import time
-            time.sleep(2)
+            await anyio.sleep(2)
             
             for snapshot_name in name_list:
                 post_action_status[snapshot_name] = _get_resource_status_by_name("snapshot", snapshot_name.strip())

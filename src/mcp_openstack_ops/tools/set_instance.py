@@ -2,6 +2,8 @@
 
 import json
 
+import anyio
+
 from ..functions import (
     get_instance_by_name as _get_instance_by_name,
 )
@@ -299,8 +301,7 @@ async def set_instance(
             result = _set_instance(name_list[0].strip(), action.strip(), **kwargs)
             
             # Post-action status verification for single instance
-            import time
-            time.sleep(2)  # Allow time for OpenStack operation to complete
+            await anyio.sleep(2)  # Allow time for OpenStack operation to complete
             
             post_status = "Unknown"
             try:
@@ -375,8 +376,7 @@ async def set_instance(
             post_action_status = {}
             
             # Allow some time for OpenStack operations to complete
-            import time
-            time.sleep(2)
+            await anyio.sleep(2)
             
             for instance_name in name_list:
                 try:

@@ -9,7 +9,7 @@ data to Glance server-side.
 import importlib
 import json
 from types import SimpleNamespace
-from unittest.mock import create_autospec
+from unittest.mock import AsyncMock, create_autospec
 
 import pytest
 from openstack.block_storage.v3._proxy import Proxy as StorageProxy
@@ -178,7 +178,7 @@ async def test_snapshot_tool_passes_force_for_create(monkeypatch, force, expecte
 
     monkeypatch.setattr(module, '_set_snapshot', fake)
     monkeypatch.setattr(module, '_get_resource_status_by_name', lambda *a: 'creating')
-    monkeypatch.setattr('time.sleep', lambda *_: None)
+    monkeypatch.setattr(module.anyio, 'sleep', AsyncMock())
     handler = getattr(module.set_snapshot, 'fn', module.set_snapshot)
 
     await handler(action='create', snapshot_names='snap-a', volume_id='vol-1',

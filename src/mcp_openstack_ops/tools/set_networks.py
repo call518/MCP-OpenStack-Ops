@@ -1,5 +1,7 @@
 """Tool implementation for set_networks."""
 
+import anyio
+
 from ..functions import (
     get_network_details as _get_network_details,
 )
@@ -182,8 +184,7 @@ async def set_networks(
             result = _set_networks(action, name_list[0].strip(), **kwargs)
             
             # Post-action status verification for single network
-            import time
-            time.sleep(2)  # Allow time for OpenStack operation to complete
+            await anyio.sleep(2)  # Allow time for OpenStack operation to complete
             
             post_status = _get_resource_status_by_name("network", name_list[0].strip())
             
@@ -245,8 +246,7 @@ async def set_networks(
             post_action_status = {}
             
             # Allow some time for OpenStack operations to complete
-            import time
-            time.sleep(2)
+            await anyio.sleep(2)
             
             for network_name in name_list:
                 post_action_status[network_name] = _get_resource_status_by_name("network", network_name.strip())

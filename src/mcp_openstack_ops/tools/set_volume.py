@@ -1,6 +1,8 @@
 """Tool implementation for set_volume."""
 
 
+import anyio
+
 from ..functions import set_volume as _set_volume
 from ..mcp_main import (
     _get_resource_status_by_name,
@@ -228,8 +230,7 @@ async def set_volume(volume_names: str, action: str, size: int = 1, instance_nam
             post_action_status = {}
             
             # Allow some time for OpenStack operations to complete
-            import time
-            time.sleep(2)
+            await anyio.sleep(2)
             
             for volume_name in name_list:
                 post_action_status[volume_name] = _get_resource_status_by_name("volume", volume_name.strip())

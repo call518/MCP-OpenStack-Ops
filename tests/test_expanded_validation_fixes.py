@@ -2,7 +2,7 @@
 
 import importlib
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -38,7 +38,7 @@ async def test_instance_tool_forwards_advanced_action_parameters(monkeypatch):
     service = Mock(return_value={'success': True})
     monkeypatch.setattr(module, '_set_instance', service)
     monkeypatch.setattr(module, '_get_instance_by_name', Mock(return_value=None))
-    monkeypatch.setattr('time.sleep', lambda _: None)
+    monkeypatch.setattr(module.anyio, 'sleep', AsyncMock())
 
     await _tool_handler(module, 'set_instance')(
         instance_names='vm', action='snapshot', force=True,
@@ -65,7 +65,7 @@ def _instance_tool(monkeypatch, rows):
     monkeypatch.setattr(module, '_set_instance', service)
     monkeypatch.setattr(module, '_get_instance_details', listing)
     monkeypatch.setattr(module, '_get_instance_by_name', Mock(return_value=None))
-    monkeypatch.setattr('time.sleep', lambda _: None)
+    monkeypatch.setattr(module.anyio, 'sleep', AsyncMock())
     return _tool_handler(module, 'set_instance'), service, listing
 
 
@@ -200,7 +200,7 @@ async def test_keypair_import_alias_calls_create(monkeypatch):
     service = Mock(return_value={'success': True})
     monkeypatch.setattr(module, '_set_keypair', service)
     monkeypatch.setattr(module, '_get_resource_status_by_name', Mock(return_value='Unknown'))
-    monkeypatch.setattr('time.sleep', lambda _: None)
+    monkeypatch.setattr(module.anyio, 'sleep', AsyncMock())
 
     await _tool_handler(module, 'set_keypair')(
         action='import', keypair_names='key', public_key='ssh-ed25519 placeholder',
@@ -313,7 +313,7 @@ async def test_network_tool_uses_backend_mtu_unless_explicit(monkeypatch, mtu):
     monkeypatch.setattr(module, '_set_networks', service)
     monkeypatch.setattr(module, '_get_resource_status_by_name',
                         Mock(return_value='ACTIVE'))
-    monkeypatch.setattr('time.sleep', lambda _: None)
+    monkeypatch.setattr(module.anyio, 'sleep', AsyncMock())
     target = getattr(module.set_networks, 'fn', module.set_networks)
     await target(action='create', network_names='test',
                  **({} if mtu is None else {'mtu': mtu}))

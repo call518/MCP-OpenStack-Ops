@@ -1251,3 +1251,21 @@ an earlier full summary.
     confirmed absent; the network agents were enabled again and the Barbican
     configuration restored. This full run covers every tool registered at this
     revision.
+- **Local unit tests after adopting ruff (2026-11-30; commits `8790245`,
+  `44c18e9` and `ba80ee6`, then an uncommitted working tree based on
+  `ba80ee6`):** ruff 0.17.6 joined the `dev` extra with its default rules
+  except `BLE001`. Dead code it reported was removed, its safe automatic fixes
+  were applied (808 findings in 172 files), and the ten `time.sleep(2)` calls
+  that `set_image`, `set_instance`, `set_keypair`, `set_networks`,
+  `set_snapshot` and `set_volume` make before reading a resource's status now
+  `await anyio.sleep(2)`: the request still waits 2 s, but the event loop
+  serves other requests meanwhile (the OpenStack calls in these tools still
+  run on the event loop). After each step the registered tools (128 with
+  `ALLOW_MODIFY_OPERATIONS=true`, 72 without) and their input schemas were
+  compared with the previous commit and were unchanged. With the CI command
+  `uv run --locked --extra dev python -m pytest -q tests`: 895/895 after each
+  of the first three steps and 897/897 (100%) after the sleep change, no
+  failures or skipped tests; `test_project_isolation.py` outside `tests/`
+  passed 1/1 each time. The two new cases failed against `ba80ee6`. ruff
+  reports 59 remaining findings that need a decision per case. No live check
+  was run after these changes.

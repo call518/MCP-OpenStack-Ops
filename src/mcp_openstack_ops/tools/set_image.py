@@ -3,6 +3,8 @@
 import json
 from datetime import datetime
 
+import anyio
+
 from ..functions import set_image as _set_image
 from ..mcp_main import (
     _get_resource_status_by_name,
@@ -159,8 +161,7 @@ async def set_image(image_names: str, action: str, container_format: str = "bare
             post_action_status = {}
             
             # Allow some time for OpenStack operations to complete
-            import time
-            time.sleep(2)
+            await anyio.sleep(2)
             
             for image_name in name_list:
                 post_action_status[image_name] = _get_resource_status_by_name("image", image_name.strip())

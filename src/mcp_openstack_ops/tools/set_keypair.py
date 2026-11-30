@@ -1,5 +1,7 @@
 """Tool implementation for set_keypair."""
 
+import anyio
+
 from ..functions import (
     get_keypair_list as _get_keypair_list,
 )
@@ -155,8 +157,7 @@ async def set_keypair(
             result = _set_keypair(name_list[0].strip(), action, **kwargs)
             
             # Post-action status verification for single keypair
-            import time
-            time.sleep(2)  # Allow time for OpenStack operation to complete
+            await anyio.sleep(2)  # Allow time for OpenStack operation to complete
             
             post_status = _get_resource_status_by_name("keypair", name_list[0].strip())
             
@@ -217,8 +218,7 @@ async def set_keypair(
             post_action_status = {}
             
             # Allow some time for OpenStack operations to complete
-            import time
-            time.sleep(2)
+            await anyio.sleep(2)
             
             for keypair_name in name_list:
                 post_action_status[keypair_name] = _get_resource_status_by_name("keypair", keypair_name.strip())
