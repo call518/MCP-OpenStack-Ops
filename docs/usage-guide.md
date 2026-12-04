@@ -123,7 +123,7 @@ OpenStack permissions; see the [cross-project reads guide](cross-project-guide.m
 "Show project details and quotas"
 "List users in current project"
 "Show role assignments"
-"Create keypair named my-key"
+"Import my public key as keypair my-key"
 ```
 
 **Tools used:** `get_project_details()`, `get_user_list()`, `get_role_assignments()`, `set_keypair()`

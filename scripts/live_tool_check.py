@@ -50,6 +50,16 @@ CREATED_FIPS: list[str] = []
 ABSENT_SERVICES: set[str] = set()
 
 
+def _new_public_key() -> str:
+    """Return a fresh OpenSSH ed25519 public key; the private key is discarded."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    return ed25519.Ed25519PrivateKey.generate().public_key().public_bytes(
+        serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH,
+    ).decode()
+
+
 def classify(text: str) -> str:
     stripped = text.lstrip()
     if stripped.startswith('❌') or stripped.lower().startswith(('error', 'failed')):
@@ -455,6 +465,21 @@ async def run(args) -> int:
         await r.call('get_network_ports', {'port_name': f'{P}-port'})
         await r.call('set_routers', {'action': 'create', 'router_name': f'{P}-router'}, kind='write')
         await r.call('get_routers', {})
+        ext_net_id = conn.network.find_network(args.external_network).id
+        await r.call('set_routers', {'action': 'set_external_gateway',
+                                     'router_name': f'{P}-router',
+                                     'external_network': args.external_network}, kind='write')
+        r.check('router gateway set', lambda: (
+            ((conn.network.find_router(f'{P}-router').external_gateway_info or {})
+             .get('network_id')) == ext_net_id, ext_net_id))
+        await r.call('set_routers', {'action': 'set_external_gateway',
+                                     'router_name': f'{P}-router',
+                                     'external_network': args.external_network},
+                     expect='error', note='a second gateway is refused')
+        await r.call('set_routers', {'action': 'unset_external_gateway',
+                                     'router_name': f'{P}-router'}, kind='write')
+        r.check('router gateway cleared', lambda: (
+            not conn.network.find_router(f'{P}-router').external_gateway_info, None))
         await r.call('set_routers', {'action': 'delete', 'router_name': f'{P}-router'}, kind='write')
         r.check('router deleted', r.gone(conn.network.find_router, f'{P}-router'))
         await r.call('set_security_groups', {'action': 'create', 'group_name': f'{P}-sg'}, kind='write')
@@ -514,7 +539,10 @@ async def run(args) -> int:
         await r.call('get_floating_ips', {})
 
         # ------------------------------------------------------------- keypair
-        await r.call('set_keypair', {'action': 'create', 'keypair_names': f'{P}-kp'}, kind='write')
+        await r.call('set_keypair', {'action': 'create', 'keypair_names': f'{P}-kp-nokey'},
+                     expect='error', note='keys are never generated')
+        await r.call('set_keypair', {'action': 'create', 'keypair_names': f'{P}-kp',
+                                     'public_key': _new_public_key()}, kind='write')
         await r.call('get_keypair_list', {'keypair_name': f'{P}-kp'})
 
         # ------------------------------------------------------------ images

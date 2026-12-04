@@ -574,6 +574,70 @@ def test_router_cross_project_delete_rejected(conn):
     conn.network.delete_router.assert_not_called()
 
 
+EXT_NET = Network(id='ext-a', name='public', is_router_external=True)
+
+
+@pytest.mark.parametrize('target', ['public', 'ext-a'])
+def test_router_set_external_gateway_by_name_or_id(conn, target):
+    router = Router(id='router-a', name='r', project_id='project-a')
+    conn.network.routers.return_value = [router]
+    conn.network.networks.return_value = [EXT_NET]
+    conn.network.get_router.return_value = Router(
+        id='router-a', external_gateway_info={'network_id': 'ext-a'})
+    result = network.set_routers('set_external_gateway', 'r', external_network=target)
+    assert result['success'] and result['confirmed']
+    conn.network.networks.assert_called_once_with(is_router_external=True)
+    conn.network.update_router.assert_called_once_with(
+        router, external_gateway_info={'network_id': 'ext-a'})
+
+
+def test_router_unset_external_gateway(conn):
+    router = Router(id='router-a', name='r', project_id='project-a',
+                    external_gateway_info={'network_id': 'ext-a'})
+    conn.network.routers.return_value = [router]
+    conn.network.get_router.return_value = Router(id='router-a')
+    result = network.set_routers('unset_external_gateway', 'r')
+    assert result['success'] and result['previous_gateway_network_id'] == 'ext-a'
+    conn.network.update_router.assert_called_once_with(
+        router, external_gateway_info={})
+
+
+def test_router_gateway_not_confirmed_is_not_success(conn):
+    router = Router(id='router-a', name='r', project_id='project-a')
+    conn.network.routers.return_value = [router]
+    conn.network.networks.return_value = [EXT_NET]
+    conn.network.get_router.return_value = Router(id='router-a')
+    result = network.set_routers('set_external_gateway', 'r', external_network='ext-a')
+    assert result['success'] is False and result['accepted'] is True
+
+
+@pytest.mark.parametrize('action,gateway,routers,networks,external_network', [
+    # Router already has a gateway: replacing it silently is refused.
+    ('set_external_gateway', {'network_id': 'ext-b'}, 'own', [EXT_NET], 'ext-a'),
+    # External network missing, internal only, or ambiguous by name.
+    ('set_external_gateway', None, 'own', [], 'public'),
+    ('set_external_gateway', None, 'own',
+        [Network(id='int-a', name='public', is_router_external=False)], 'public'),
+    ('set_external_gateway', None, 'own',
+        [EXT_NET, Network(id='ext-b', name='public', is_router_external=True)],
+        'public'),
+    ('set_external_gateway', None, 'own', [EXT_NET], ''),
+    ('unset_external_gateway', None, 'own', [], ''),
+    # Another project's router.
+    ('unset_external_gateway', {'network_id': 'ext-a'}, 'foreign', [], ''),
+    ('add_interface', None, 'own', [], ''),
+])
+def test_router_gateway_rejections(conn, action, gateway, routers, networks,
+                                   external_network):
+    owner = 'project-a' if routers == 'own' else 'project-b'
+    conn.network.routers.return_value = [Router(
+        id='router-a', name='r', project_id=owner, external_gateway_info=gateway)]
+    conn.network.networks.return_value = networks
+    result = network.set_routers(action, 'r', external_network=external_network)
+    assert result['success'] is False
+    conn.network.update_router.assert_not_called()
+
+
 def test_security_group_rule_create_uses_exact_owned_group(conn):
     group = SecurityGroup(id='group-a', name='web', project_id='project-a')
     rule = SecurityGroupRule(

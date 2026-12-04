@@ -1886,25 +1886,75 @@ def _find_owned_network_resource(resources, name_or_id: str, project_id: str):
     return matches[0]
 
 
+ROUTER_ACTIONS = {'create', 'delete', 'set_external_gateway', 'unset_external_gateway'}
+
+
+def _find_external_network(conn: Any, name_or_id: str):
+    """Return the one external network with this ID or name."""
+    networks = [n for n in conn.network.networks(is_router_external=True)
+                if getattr(n, 'is_router_external', False)]
+    matches = [n for n in networks if n.id == name_or_id]
+    if not matches:
+        matches = [n for n in networks if n.name == name_or_id]
+    if len(matches) != 1:
+        raise ValueError('External network not found or name is ambiguous; use an ID')
+    return matches[0]
+
+
 def set_routers(
-    action: str, router_name: str, description: str = ''
+    action: str, router_name: str, description: str = '',
+    external_network: str = '',
 ) -> dict[str, Any]:
-    """Create or delete a project-owned router without changing interfaces."""
+    """Create or delete a project-owned router, or set or clear its gateway.
+
+    Interfaces are never added or removed.
+    """
     from ..connection import get_openstack_connection
 
     try:
-        if action.lower() not in {'create', 'delete'} or not router_name.strip():
-            raise ValueError('Use create/delete and provide router_name')
+        action = action.lower()
+        if action not in ROUTER_ACTIONS or not router_name.strip():
+            raise ValueError(
+                'Use ' + ', '.join(sorted(ROUTER_ACTIONS)) + ' and provide router_name')
+        if action == 'set_external_gateway' and not external_network.strip():
+            raise ValueError('external_network is required for set_external_gateway')
         conn = get_openstack_connection()
-        if action.lower() == 'create':
+        if action == 'create':
             router = conn.network.create_router(name=router_name,
                 description=description)
             return {'success': True, 'router': router.to_dict()}
         router = _find_owned_network_resource(
             conn.network.routers(), router_name, conn.current_project_id,
         )
-        conn.network.delete_router(router, ignore_missing=False)
-        return {'success': True, 'message': 'Router deletion accepted'}
+        if action == 'delete':
+            conn.network.delete_router(router, ignore_missing=False)
+            return {'success': True, 'message': 'Router deletion accepted'}
+        current = (router.external_gateway_info or {}).get('network_id')
+        if action == 'set_external_gateway':
+            if current:
+                raise ValueError(
+                    f'Router already has an external gateway on network {current}; '
+                    'unset it first')
+            network = _find_external_network(conn, external_network.strip())
+            conn.network.update_router(
+                router, external_gateway_info={'network_id': network.id})
+            expected = network.id
+        else:
+            if not current:
+                raise ValueError('Router has no external gateway')
+            # Same body as `openstack router unset --external-gateway`.
+            conn.network.update_router(router, external_gateway_info={})
+            expected = None
+        gateway = conn.network.get_router(router.id).external_gateway_info or {}
+        confirmed = gateway.get('network_id') == expected
+        return {
+            'success': confirmed, 'accepted': True, 'confirmed': confirmed,
+            'message': f'Router {action} '
+                       + ('confirmed' if confirmed else 'not confirmed by read-back'),
+            'router_id': router.id,
+            'previous_gateway_network_id': current,
+            'external_gateway_info': gateway or None,
+        }
     except Exception as exc:
         return {'success': False, 'message': 'Router operation failed',
             'error': str(exc)}

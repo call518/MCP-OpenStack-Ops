@@ -34,18 +34,16 @@ async def set_keypair(
     operations. To list or show keypairs, use get_keypair_list.
     
     Functions:
-    - Create new SSH keypairs with automatic key generation
-    - Import existing public keys for keypair creation
+    - Create keypairs by importing an existing public key (public_key is
+      required; keys are never generated, so no private key is returned)
     - Delete existing keypairs to remove access credentials
     - Bulk operations: Apply action to multiple keypairs at once
     - Filter-based targeting: Automatically find targets using filtering conditions
     
     Use when user requests:
-    - "Create keypair [name]"
     - "Import public key as keypair [name]"
     - "Delete keypair [name]"  
     - "Delete all keypairs with name containing 'test'"
-    - "Create keypairs key1,key2,key3"
     
     Targeting Methods:
     1. Direct: Specify keypair_names directly
@@ -64,7 +62,8 @@ async def set_keypair(
         name_contains: Filter keypairs whose names contain this string
         
         # Creation/import parameters
-        public_key: Public key content for import action (optional for create)
+        public_key: Public key content; required for create and import.
+                    Never pass a private key.
         
     Returns:
         Keypair management operation result with post-action status verification.
@@ -75,7 +74,8 @@ async def set_keypair(
         
         # Filter-based targeting  
         set_keypair(action="delete", name_contains="test")
-        set_keypair(action="create", keypair_names="new-key")
+        set_keypair(action="create", keypair_names="new-key",
+                    public_key="ssh-ed25519 AAAA... user@host")
     """
     read_error = _read_action_error(action, READ_ACTIONS)
     if read_error:

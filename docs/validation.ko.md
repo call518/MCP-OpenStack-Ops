@@ -1192,3 +1192,18 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   없는 프로젝트 ID로 한 `set_load_balancer_quota` reset). 2026-11-30의 보조 성공 경로
   스크립트는 다시 실행하지 않았습니다. 테스트 리소스는 모두 삭제되어 없음을 확인했고,
   사용자 VM 두 대는 ACTIVE를 유지했습니다.
+- **라우터 게이트웨이 action 추가와 키페어 생성 거부 후 로컬 단위 테스트 (2026-12-05,
+  `78fbe0a` 기반의 커밋 전 작업 트리):** `uv run --locked --extra dev python -m pytest -q
+  tests`로 1447/1447 (100%), 실패와 skip 없음(이전 1433/1433).
+  `test_project_isolation.py`는 1/1. 새 케이스 14개: `set_routers`의
+  `set_external_gateway`를 외부 네트워크 이름과 ID로 각각 실행, `unset_external_gateway`,
+  재조회로 확인되지 않은 게이트웨이 변경을 실패로 보고, 그리고 라우터를 바꾸지 않는
+  거부 8건(이미 게이트웨이가 있는 라우터, 없거나 내부용이거나 이름이 모호한 외부
+  네트워크, `external_network` 누락, 게이트웨이 없는 라우터의 해제, 다른 프로젝트의
+  라우터, 알 수 없는 action). `set_keypair` create는 `public_key`가 없으면 Nova를
+  호출하지 않고 거부하고, 키를 주면 private key 없이 결과를 반환함.
+  `scripts/live_tool_check.py`는 이제 임시 라우터의 게이트웨이를 설정했다가 해제하고,
+  로컬에서 생성한 public key로 키페어를 가져옵니다. 이 버전의 스크립트는 실행하지
+  않았습니다. ruff는 `src`, `tests`, `scripts`에서 문제를 보고하지 않았습니다.
+  게이트웨이 action과 키페어 거부는 live 클라우드에서 실행하지 않았습니다(⚠️ Live
+  unverified).

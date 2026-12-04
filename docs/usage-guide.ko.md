@@ -124,7 +124,7 @@ SHUTOFF 상태인 인스턴스를 찾아줘
 "프로젝트 상세 정보와 쿼터를 보여줘"
 "현재 프로젝트의 사용자를 나열해줘"
 "역할 할당을 보여줘"
-"my-key라는 키페어를 만들어줘"
+"내 public key를 my-key라는 키페어로 가져와줘"
 ```
 
 **사용 도구:** `get_project_details()`, `get_user_list()`, `get_role_assignments()`, `set_keypair()`

@@ -619,3 +619,21 @@ def test_keypair_delete_of_unknown_keypair_is_an_error(conn, monkeypatch):
     result = identity.set_keypair('missing-kp', 'delete')
     assert result['success'] is False
     conn.compute.delete_keypair.assert_called_once_with('missing-kp', ignore_missing=False)
+
+
+def test_keypair_create_without_public_key_is_refused(conn, monkeypatch):
+    monkeypatch.setattr(identity, 'get_openstack_connection', lambda: conn)
+    result = identity.set_keypair('kp', 'create')
+    assert result['success'] is False
+    conn.compute.create_keypair.assert_not_called()
+
+
+def test_keypair_create_never_returns_a_private_key(conn, monkeypatch):
+    monkeypatch.setattr(identity, 'get_openstack_connection', lambda: conn)
+    conn.compute.create_keypair.return_value = SimpleNamespace(
+        name='kp', fingerprint='fp', type='ssh', private_key='SECRET-PRIVATE-KEY')
+    result = identity.set_keypair('kp', 'create', public_key='ssh-ed25519 AAAA')
+    assert result['success'], result
+    assert 'SECRET-PRIVATE-KEY' not in repr(result)
+    conn.compute.create_keypair.assert_called_once_with(
+        name='kp', type='ssh', public_key='ssh-ed25519 AAAA')

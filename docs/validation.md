@@ -1410,3 +1410,21 @@ an earlier full summary.
   project ID). The supplementary success-path script of 2026-11-30 was not
   rerun. All test resources were deleted and confirmed absent; the two user
   VMs stayed ACTIVE.
+- **Local unit tests after adding router gateway actions and refusing
+  generated keypairs (2026-12-05; uncommitted working tree based on
+  `78fbe0a`):** 1447/1447 (100%) with
+  `uv run --locked --extra dev python -m pytest -q tests`, no failures or skipped
+  tests (1433/1433 before); `test_project_isolation.py` 1/1. 14 new cases:
+  `set_routers` `set_external_gateway` by external network name and by ID,
+  `unset_external_gateway`, a gateway change that the read-back does not
+  confirm reported as unsuccessful, and eight refusals that leave the router
+  untouched (a router that already has a gateway, a missing, internal or
+  ambiguous external network, no `external_network`, unsetting a router
+  without a gateway, another project's router, and an unknown action);
+  `set_keypair` create without `public_key` refused without calling Nova, and
+  create with a key returning no private key. `scripts/live_tool_check.py`
+  now sets and clears the gateway of its temporary router and imports a
+  locally generated public key for its keypair; this version of the script
+  was not run. ruff reports no findings in `src`, `tests` and `scripts`. The
+  gateway actions and the keypair refusal were not exercised against a live
+  cloud (⚠️ Live unverified).

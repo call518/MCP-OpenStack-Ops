@@ -61,7 +61,9 @@ async def set_floating_ip_port_forwarding(
         internal_port: Internal port number (required for create; set
             changes it when given)
         internal_ip_address: Internal IP address target (create/set)
-        internal_port_id: Internal port ID target (create/set, optional)
+        internal_port_id: Neutron port ID of the internal target. Required
+            for create (Neutron does not derive it from internal_ip_address;
+            find it with get_network_ports); optional for set
         description: Description for the port forwarding rule (create/set)
         
     Returns:

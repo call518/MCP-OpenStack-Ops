@@ -321,24 +321,26 @@ def set_keypair(keypair_name: str, action: str, **kwargs) -> dict[str, Any]:
         elif action.lower() == 'create':
             public_key = kwargs.get('public_key')
             keypair_type = kwargs.get('type', 'ssh')
-            
-            create_params = {
-                'name': keypair_name,
-                'type': keypair_type
-            }
-            
-            if public_key:
-                create_params['public_key'] = public_key
-            
-            keypair = conn.compute.create_keypair(**create_params)
-            
+            # A generated private key would pass through the MCP result into
+            # the model's context, so only public keys are imported.
+            if not public_key:
+                return {
+                    'success': False,
+                    'message': 'public_key is required for create',
+                    'error': 'Keypair generation is not offered because the '
+                             'private key would be returned through MCP; '
+                             'create the key locally and import its public key',
+                }
+
+            keypair = conn.compute.create_keypair(
+                name=keypair_name, type=keypair_type, public_key=public_key)
+
             return {
                 'success': True,
                 'message': f'Keypair "{keypair_name}" created successfully',
                 'keypair': {
                     'name': keypair.name,
                     'fingerprint': getattr(keypair, 'fingerprint', 'N/A'),
-                    'private_key': getattr(keypair, 'private_key', None),  # Only available on creation
                     'type': getattr(keypair, 'type', 'ssh')
                 }
             }
