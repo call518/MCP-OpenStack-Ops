@@ -1207,3 +1207,16 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   않았습니다. ruff는 `src`, `tests`, `scripts`에서 문제를 보고하지 않았습니다.
   게이트웨이 action과 키페어 거부는 live 클라우드에서 실행하지 않았습니다(⚠️ Live
   unverified).
+- **라우터 interface action 추가 후 로컬 단위 테스트 (2026-12-05, `4727637` 기반의
+  커밋 전 작업 트리):** `uv run --locked --extra dev python -m pytest -q tests`로
+  1458/1458 (100%), 실패와 skip 없음(이전 1447/1447). `test_project_isolation.py`는
+  1/1. `set_routers`의 새 케이스 11개: 서브넷 이름, 서브넷 ID, 포트 ID로 각각
+  `add_interface`, 서브넷으로 `remove_interface`, 재조회로 확인되지 않은 interface
+  변경을 실패로 보고, 그리고 라우터 interface API를 호출하지 않는 거부 6건(`subnet`과
+  `port`를 둘 다 주거나 둘 다 주지 않음, 다른 프로젝트의 서브넷을 이름과 ID로 지정, 없는
+  서브넷, 라우터에 없는 interface 제거). `add_interface`가 action이 되었으므로 기존 거부
+  케이스 하나는 다른 알 수 없는 action 이름을 쓰도록 바꿨습니다.
+  `scripts/live_tool_check.py`는 임시 서브넷에 interface를 추가했다가 제거하는 점검도
+  합니다. 이 버전의 스크립트는 실행하지 않았습니다. ruff는 `src`, `tests`, `scripts`에서
+  문제를 보고하지 않았습니다. interface action은 live 클라우드에서 실행하지
+  않았습니다(⚠️ Live unverified).

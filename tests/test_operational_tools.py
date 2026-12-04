@@ -25,6 +25,7 @@ from openstack.image.v2.member import Member
 from openstack.network.v2._proxy import Proxy as NetworkProxy
 from openstack.network.v2.agent import Agent
 from openstack.network.v2.network import Network
+from openstack.network.v2.port import Port
 from openstack.network.v2.qos_policy import QoSPolicy
 from openstack.network.v2.router import Router
 from openstack.network.v2.security_group import SecurityGroup
@@ -625,7 +626,7 @@ def test_router_gateway_not_confirmed_is_not_success(conn):
     ('unset_external_gateway', None, 'own', [], ''),
     # Another project's router.
     ('unset_external_gateway', {'network_id': 'ext-a'}, 'foreign', [], ''),
-    ('add_interface', None, 'own', [], ''),
+    ('add_route', None, 'own', [], ''),
 ])
 def test_router_gateway_rejections(conn, action, gateway, routers, networks,
                                    external_network):
@@ -636,6 +637,71 @@ def test_router_gateway_rejections(conn, action, gateway, routers, networks,
     result = network.set_routers(action, 'r', external_network=external_network)
     assert result['success'] is False
     conn.network.update_router.assert_not_called()
+
+
+def _interface_port(port_id='if-a', subnet_id='subnet-a'):
+    return Port(id=port_id, device_owner='network:router_interface',
+                project_id='project-a',
+                fixed_ips=[{'subnet_id': subnet_id, 'ip_address': '10.77.0.1'}])
+
+
+@pytest.fixture
+def router_conn(conn):
+    router = Router(id='router-a', name='r', project_id='project-a')
+    conn.network.routers.return_value = [router]
+    conn.network.subnets.return_value = [
+        Subnet(id='subnet-a', name='sub', project_id='project-a'),
+        Subnet(id='subnet-b', name='foreign', project_id='project-b')]
+    conn.router = router
+    return conn
+
+
+@pytest.mark.parametrize('kwargs,call', [
+    ({'subnet': 'sub'}, {'subnet': 'subnet-a'}),
+    ({'subnet': 'subnet-a'}, {'subnet': 'subnet-a'}),
+    ({'port': 'if-a'}, {'port': 'if-a'}),
+])
+def test_router_add_interface(router_conn, kwargs, call):
+    conn = router_conn
+    # Port lookup (by port), then the read-back on the router's ports.
+    conn.network.ports.side_effect = lambda **kw: [_interface_port()]
+    result = network.set_routers('add_interface', 'r', **kwargs)
+    assert result['success'] and result['confirmed'], result
+    assert result['interfaces'][0]['subnet_ids'] == ['subnet-a']
+    conn.network.add_interface_to_router.assert_called_once_with(conn.router, **call)
+    conn.network.ports.assert_called_with(device_id='router-a')
+
+
+def test_router_remove_interface_by_subnet(router_conn):
+    conn = router_conn
+    conn.network.ports.side_effect = [[_interface_port()], []]
+    result = network.set_routers('remove_interface', 'r', subnet='sub')
+    assert result['success'] and result['interfaces'] == [], result
+    conn.network.remove_interface_from_router.assert_called_once_with(
+        conn.router, subnet='subnet-a')
+
+
+def test_router_add_interface_not_confirmed_is_not_success(router_conn):
+    router_conn.network.ports.return_value = []
+    result = network.set_routers('add_interface', 'r', subnet='sub')
+    assert result['success'] is False and result['accepted'] is True
+
+
+@pytest.mark.parametrize('action,kwargs', [
+    ('add_interface', {}),  # neither subnet nor port
+    ('add_interface', {'subnet': 'sub', 'port': 'if-a'}),  # both
+    ('add_interface', {'subnet': 'foreign'}),  # another project's subnet
+    ('add_interface', {'subnet': 'subnet-b'}),
+    ('add_interface', {'subnet': 'missing'}),
+    ('remove_interface', {'subnet': 'sub'}),  # not attached to the router
+])
+def test_router_interface_rejections(router_conn, action, kwargs):
+    conn = router_conn
+    conn.network.ports.return_value = [_interface_port(subnet_id='subnet-z')]
+    result = network.set_routers(action, 'r', **kwargs)
+    assert result['success'] is False
+    conn.network.add_interface_to_router.assert_not_called()
+    conn.network.remove_interface_from_router.assert_not_called()
 
 
 def test_security_group_rule_create_uses_exact_owned_group(conn):

@@ -1886,7 +1886,58 @@ def _find_owned_network_resource(resources, name_or_id: str, project_id: str):
     return matches[0]
 
 
-ROUTER_ACTIONS = {'create', 'delete', 'set_external_gateway', 'unset_external_gateway'}
+ROUTER_ACTIONS = {'create', 'delete', 'set_external_gateway', 'unset_external_gateway',
+                  'add_interface', 'remove_interface'}
+
+
+def _router_interface_ports(conn: Any, router_id: str) -> list[Any]:
+    """Return the router's internal interface ports."""
+    return [p for p in conn.network.ports(device_id=router_id)
+            if str(getattr(p, 'device_owner', '')).startswith('network:router_interface')]
+
+
+def _interface_summary(port: Any) -> dict[str, Any]:
+    return {'port_id': port.id,
+            'subnet_ids': [ip.get('subnet_id') for ip in port.fixed_ips or []],
+            'ip_addresses': [ip.get('ip_address') for ip in port.fixed_ips or []]}
+
+
+def _set_router_interface(conn: Any, router: Any, action: str, subnet: str,
+                          port: str) -> dict[str, Any]:
+    """Attach or detach one project-owned subnet or port and read it back."""
+    if bool(subnet) == bool(port):
+        raise ValueError(f'Give exactly one of subnet or port for {action}')
+    project_id = conn.current_project_id
+    if subnet:
+        target = _find_owned_network_resource(conn.network.subnets(), subnet, project_id)
+        args = {'subnet': target.id}
+    else:
+        target = _find_owned_network_resource(conn.network.ports(), port, project_id)
+        args = {'port': target.id}
+
+    def matches(p: Any) -> bool:
+        if port:
+            return p.id == target.id
+        return any(ip.get('subnet_id') == target.id for ip in p.fixed_ips or [])
+
+    if action == 'add_interface':
+        conn.network.add_interface_to_router(router, **args)
+    else:
+        if not any(matches(p) for p in _router_interface_ports(conn, router.id)):
+            raise ValueError('The router has no interface on that '
+                             + ('subnet' if subnet else 'port'))
+        conn.network.remove_interface_from_router(router, **args)
+    interfaces = _router_interface_ports(conn, router.id)
+    present = any(matches(p) for p in interfaces)
+    confirmed = present == (action == 'add_interface')
+    return {
+        'success': confirmed, 'accepted': True, 'confirmed': confirmed,
+        'message': f'Router {action} '
+                   + ('confirmed' if confirmed else 'not confirmed by read-back'),
+        'router_id': router.id,
+        'subnet_id' if subnet else 'port_id': target.id,
+        'interfaces': [_interface_summary(p) for p in interfaces],
+    }
 
 
 def _find_external_network(conn: Any, name_or_id: str):
@@ -1903,12 +1954,10 @@ def _find_external_network(conn: Any, name_or_id: str):
 
 def set_routers(
     action: str, router_name: str, description: str = '',
-    external_network: str = '',
+    external_network: str = '', subnet: str = '', port: str = '',
 ) -> dict[str, Any]:
-    """Create or delete a project-owned router, or set or clear its gateway.
-
-    Interfaces are never added or removed.
-    """
+    """Create or delete a project-owned router, set or clear its gateway, or
+    add or remove an interface on a project-owned subnet or port."""
     from ..connection import get_openstack_connection
 
     try:
@@ -1929,6 +1978,9 @@ def set_routers(
         if action == 'delete':
             conn.network.delete_router(router, ignore_missing=False)
             return {'success': True, 'message': 'Router deletion accepted'}
+        if action in {'add_interface', 'remove_interface'}:
+            return _set_router_interface(conn, router, action, subnet.strip(),
+                                         port.strip())
         current = (router.external_gateway_info or {}).get('network_id')
         if action == 'set_external_gateway':
             if current:

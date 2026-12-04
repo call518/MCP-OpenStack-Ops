@@ -1428,3 +1428,18 @@ an earlier full summary.
   was not run. ruff reports no findings in `src`, `tests` and `scripts`. The
   gateway actions and the keypair refusal were not exercised against a live
   cloud (⚠️ Live unverified).
+- **Local unit tests after adding router interface actions (2026-12-05;
+  uncommitted working tree based on `4727637`):** 1458/1458 (100%) with
+  `uv run --locked --extra dev python -m pytest -q tests`, no failures or skipped
+  tests (1447/1447 before); `test_project_isolation.py` 1/1. 11 new cases for
+  `set_routers`: `add_interface` by subnet name, subnet ID and port ID,
+  `remove_interface` by subnet, an interface change that the read-back does
+  not confirm reported as unsuccessful, and six refusals that call neither
+  router interface API (neither or both of `subnet` and `port`, another
+  project's subnet by name and by ID, an unknown subnet, and removing an
+  interface the router does not have). One existing refusal case now uses
+  another unknown action name, because `add_interface` became an action.
+  `scripts/live_tool_check.py` also adds and removes an interface on its
+  temporary subnet; this version of the script was not run. ruff reports no
+  findings in `src`, `tests` and `scripts`. The interface actions were not
+  exercised against a live cloud (⚠️ Live unverified).

@@ -480,6 +480,25 @@ async def run(args) -> int:
                                      'router_name': f'{P}-router'}, kind='write')
         r.check('router gateway cleared', lambda: (
             not conn.network.find_router(f'{P}-router').external_gateway_info, None))
+        subnet = conn.network.find_subnet(f'{P}-subnet')
+        subnet_id = subnet.id if subnet else ''
+
+        def router_subnets() -> list[str]:
+            router = conn.network.find_router(f'{P}-router')
+            return [ip['subnet_id'] for p in conn.network.ports(device_id=router.id)
+                    if p.device_owner.startswith('network:router_interface')
+                    for ip in p.fixed_ips]
+
+        await r.call('set_routers', {'action': 'add_interface', 'router_name': f'{P}-router',
+                                     'subnet': f'{P}-subnet'}, kind='write')
+        r.check('router interface added', lambda: (
+            subnet_id in router_subnets(), router_subnets()))
+        await r.call('set_routers', {'action': 'add_interface', 'router_name': f'{P}-router'},
+                     expect='error', note='subnet or port is required')
+        await r.call('set_routers', {'action': 'remove_interface', 'router_name': f'{P}-router',
+                                     'subnet': f'{P}-subnet'}, kind='write')
+        r.check('router interface removed', lambda: (
+            subnet_id not in router_subnets(), router_subnets()))
         await r.call('set_routers', {'action': 'delete', 'router_name': f'{P}-router'}, kind='write')
         r.check('router deleted', r.gone(conn.network.find_router, f'{P}-router'))
         await r.call('set_security_groups', {'action': 'create', 'group_name': f'{P}-sg'}, kind='write')
