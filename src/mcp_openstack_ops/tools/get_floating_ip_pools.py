@@ -8,11 +8,12 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
+from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
 @mcp.tool()
-async def get_floating_ip_pools(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
+async def get_floating_ip_pools(limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
+                                include_total_count: bool = False) -> str:
     """
     Get list of floating IP pools (external networks).
     
@@ -30,12 +31,14 @@ async def get_floating_ip_pools(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0
     
     Args:
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
 
     Returns:
         List of floating IP pools with capacity information in JSON format.
     """
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     try:
         result_data = _get_floating_ip_pools()
         
@@ -45,7 +48,7 @@ async def get_floating_ip_pools(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0
             "total_pools": len(result_data)
         }
         
-        paginate_key(result, 'pools', limit, offset, drop=('total_pools',))
+        paginate_key(result, 'pools', page, drop=('total_pools',))
         return json.dumps(result, indent=2)
         
     except Exception as e:

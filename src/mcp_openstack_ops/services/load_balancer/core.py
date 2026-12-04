@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from ...connection import get_openstack_connection
-from ...paging import page_bounds, page_fields
+from ...paging import Page
 from ..network import find_usable_qos_policy
 from .listeners import listener_belongs_to_load_balancer
 from .pools import resource_ref_ids
@@ -29,23 +29,21 @@ VIP_QOS_UNSET_WARNING = (
 )
 
 
-def get_load_balancer_list(limit: int = 50, offset: int = 0,
+def get_load_balancer_list(page: Page | None = None,
                            all_projects: bool = False) -> dict[str, Any]:
     """
     Get list of load balancers with comprehensive details for current project.
 
     Args:
-        limit: Maximum number of load balancers to return (default: 50; capped
-            by the LIST_MAX_LIMIT setting)
-        offset: Number of load balancers to skip (default: 0)
+        page: The page to read from Octavia (default: the first 50)
         all_projects: Keep every load balancer Octavia returns; its
             get_all-global policy decides whether that spans projects
             (requires ALLOW_CROSS_PROJECT_READ=true)
 
     Returns:
-        One page of load balancers with the standard page fields (count,
-        total_count, limit, offset, has_next, next_offset); listeners are
-        read for this page only
+        One page of load balancers, read from Octavia as one page, with the
+        standard page fields; listeners are read for this page only. With
+        all_projects, scope covers this page
     """
     from ...connection import (
         CROSS_PROJECT_READ_DISABLED,
@@ -56,21 +54,25 @@ def get_load_balancer_list(limit: int = 50, offset: int = 0,
     if all_projects and not cross_project_read_enabled():
         return {'success': False, 'message': CROSS_PROJECT_READ_DISABLED,
                 'error': CROSS_PROJECT_READ_DISABLED}
-    limit, offset = page_bounds(limit, offset)
+    page = page or Page()
     try:
         conn = get_openstack_connection()
         current_project_id = conn.current_project_id
         start_time = datetime.now()
         
-        logger.info(f"Fetching load balancers for project {current_project_id} (limit={limit}, offset={offset})")
+        logger.info(f"Fetching load balancers for project {current_project_id} (limit={page.limit}, marker={page.marker})")
 
-        # Get all load balancers and filter by current project
-        all_lbs = []
-        for lb in conn.load_balancer.load_balancers():
-            if all_projects or getattr(lb, 'project_id', None) == current_project_id:
-                all_lbs.append(lb)
-        
-        load_balancers = all_lbs[offset:offset + limit]
+        # One page of load balancers; Octavia filters by project unless
+        # all_projects, and the check below keeps the current project's.
+        own = {} if all_projects else {'project_id': current_project_id}
+        def shown(lb: Any) -> bool:
+            return all_projects or getattr(lb, 'project_id', None) == current_project_id
+
+        all_lbs = [lb for lb in page.fetch(
+                       lambda **kw: conn.load_balancer.load_balancers(**own, **kw),
+                       keep=shown)
+                   if shown(lb)]
+        load_balancers = all_lbs
         
         # Build detailed load balancer information
         lb_details = []
@@ -134,7 +136,7 @@ def get_load_balancer_list(limit: int = 50, offset: int = 0,
         result = {
             'success': True,
             'load_balancers': lb_details,
-            **page_fields(len(all_lbs), limit, offset),
+            **page.fields(len(lb_details)),
             'summary': {
                 'processing_time_seconds': round(processing_time, 2),
                 'project_id': current_project_id
@@ -145,7 +147,7 @@ def get_load_balancer_list(limit: int = 50, offset: int = 0,
             names = get_project_names(conn)
             for row in lb_details:
                 row['project_name'] = names.get(row.get('project_id'))
-            # Scope covers every listed project, not just this page.
+            # Scope covers the projects of this page.
             result['scope'] = cross_project_scope(
                 (getattr(lb, 'project_id', None) for lb in all_lbs), current_project_id)
 

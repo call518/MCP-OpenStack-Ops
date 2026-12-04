@@ -17,6 +17,7 @@ from openstack.load_balancer.v2.load_balancer import LoadBalancer
 from openstack.load_balancer.v2.pool import Pool
 
 from mcp_openstack_ops import connection
+from mcp_openstack_ops.paging import Page
 from mcp_openstack_ops.services import key_manager
 from mcp_openstack_ops.services.load_balancer import listeners, pools
 
@@ -76,19 +77,19 @@ def test_secret_list_pages_and_drops_payload(conn):
     conn.routes[('get', '/secrets')] = lambda kw: {
         'secrets': pages[kw['params']['offset']], 'total': 3}
 
-    result = key_manager.get_secrets(limit=2)
+    result = key_manager.get_secrets(page=Page(2, include_total_count=True))
 
     assert result['success'] is True, result
     assert [s['name'] for s in result['secrets']] == ['a', 'b']
-    assert (result['total_count'], result['has_next'], result['next_offset']) == (3, True, 2)
+    assert (result['total_count'], result['has_next'], result['next_marker']) == (3, True, '2')
     assert result['secrets'][0]['id'] == SECRET_ID
     assert 'TOP-SECRET' not in json.dumps(result)
     assert all('payload' not in s for s in result['secrets'])
 
-    rest = key_manager.get_secrets(limit=2, offset=2)
+    rest = key_manager.get_secrets(page=Page(2, result['next_marker']))
 
     assert [s['name'] for s in rest['secrets']] == ['c']
-    assert (rest['has_next'], rest['next_offset']) == (False, None)
+    assert (rest['has_next'], rest['next_marker']) == (False, None)
 
 
 def test_secret_show_by_name_reads_metadata_and_consumers(conn):

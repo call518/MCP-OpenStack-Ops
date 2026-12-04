@@ -60,11 +60,11 @@ async def test_default_cinder_lists_are_unchanged(conn, enabled, name, attr, key
 
     reply = json.loads(await _tool(name)())
 
-    getattr(conn.block_storage, attr).assert_called_once_with()
+    # One page: limit + 1 items from Cinder.
+    getattr(conn.block_storage, attr).assert_called_once_with(limit=51)
     assert reply == {'success': True, key: [
         {'id': 'a', 'name': 'a', 'project_id': CURRENT}], 'count': 1,
-        'total_count': 1, 'limit': 50, 'offset': 0, 'has_next': False,
-        'next_offset': None}
+        'limit': 50, 'has_next': False, 'next_marker': None}
 
 
 def test_default_server_groups_are_unchanged(conn, enabled):
@@ -116,7 +116,8 @@ async def test_cinder_lists_keep_other_projects(conn, enabled, name, attr, key):
 
     reply = json.loads(await _tool(name)(all_projects=True))
 
-    getattr(conn.block_storage, attr).assert_called_once_with(all_projects=True)
+    getattr(conn.block_storage, attr).assert_called_once_with(all_projects=True,
+                                                               limit=51)
     rows = {row['id']: row for row in reply[key]}
     assert rows['b']['project_name'] == 'beta'
     assert rows['x']['project_name'] is None
@@ -147,7 +148,7 @@ async def test_server_groups_keep_other_projects(conn, enabled):
 
     reply = json.loads(await _tool('get_server_groups')(all_projects=True))
 
-    conn.compute.server_groups.assert_called_once_with(all_projects=True)
+    conn.compute.server_groups.assert_called_once_with(all_projects=True, limit=51)
     rows = {row['id']: row for row in reply['result']['server_groups']}
     assert rows['g-b']['project_name'] == 'beta'
     assert reply['result']['scope'] == {'all_projects': True, 'projects_in_result': 2}

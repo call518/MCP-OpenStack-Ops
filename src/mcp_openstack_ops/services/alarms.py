@@ -7,6 +7,34 @@ from urllib.parse import quote
 from keystoneauth1.adapter import Adapter
 
 from ..connection import get_openstack_connection
+from ..paging import Page
+
+
+def _alarm_listing(api: Any, query: dict[str, Any], limit: int | None = None,
+                   marker: str | None = None) -> Any:
+    """Yield alarms: one Aodh request with a limit, else every page."""
+    if limit is not None:
+        params = {**query, "limit": limit}
+        if marker is not None:
+            params["marker"] = marker
+        response = api.get("/v2/alarms", params=params)
+        response.raise_for_status()
+        yield from response.json()
+        return
+    params = {**query, "limit": 100}
+    seen: set[str] = set()
+    while True:
+        response = api.get("/v2/alarms", params=dict(params))
+        response.raise_for_status()
+        batch = response.json()
+        ids = [alarm["alarm_id"] for alarm in batch]
+        if len(set(ids)) != len(ids) or seen.intersection(ids):
+            raise ValueError("Alarm pagination repeated an alarm")
+        seen.update(ids)
+        yield from batch
+        if len(batch) < 100:
+            return
+        params['marker'] = ids[-1]
 
 
 def set_alarms(
@@ -21,10 +49,12 @@ def set_alarms(
     granularity: int = 300,
     evaluation_periods: int = 1,
     alarm_actions: list[str] | None = None,
+    page: Page | None = None,
 ) -> dict[str, Any]:
     """List, create, show or delete real Gnocchi resource threshold alarms.
 
-    Requires an alarming endpoint and Aodh/Gnocchi in the target cloud.
+    Requires an alarming endpoint and Aodh/Gnocchi in the target cloud. With
+    a page, list reads only that page from Aodh.
     """
     try:
         action = action.lower()
@@ -67,24 +97,16 @@ def set_alarms(
             response = api.post("/v2/alarms", json=body)
             response.raise_for_status()
             return {"success": True, "alarm": response.json()}
-        params = {
-            "q.field": "project_id", "q.op": "eq", "q.value": project_id,
-            "limit": 100,
-        }
-        alarms = []
-        seen = set()
-        while True:
-            response = api.get("/v2/alarms", params=dict(params))
-            response.raise_for_status()
-            page = response.json()
-            ids = [alarm["alarm_id"] for alarm in page]
-            if len(set(ids)) != len(ids) or seen.intersection(ids):
-                raise ValueError("Alarm pagination repeated an alarm")
-            seen.update(ids)
-            alarms.extend(a for a in page if a.get("project_id") == project_id)
-            if len(page) < 100:
-                break
-            params['marker'] = ids[-1]
+        query = {"q.field": "project_id", "q.op": "eq", "q.value": project_id}
+        if action == "list" and page is not None:
+            # One page from Aodh (limit + 1 after the marker).
+            listed = page.fetch(lambda **kw: _alarm_listing(api, query, **kw),
+                                key=lambda alarm: alarm.get("alarm_id"),
+                                keep=lambda alarm: alarm.get("project_id") == project_id)
+            alarms = [a for a in listed if a.get("project_id") == project_id]
+            return {"success": True, "alarms": alarms, **page.fields(len(alarms))}
+        alarms = [a for a in _alarm_listing(api, query)
+                  if a.get("project_id") == project_id]
         if action == "list":
             return {"success": True, "alarms": alarms, "count": len(alarms)}
         matches = [a for a in alarms if a.get("alarm_id") == alarm_name]

@@ -1354,3 +1354,59 @@ an earlier full summary.
   were updated for the new fields and call shapes. ruff reports no findings in
   the changed files. Paging was not exercised against a live cloud (⚠️ Live
   unverified).
+- **Local unit tests after paging list tools at the OpenStack APIs (2026-12-04;
+  uncommitted working tree based on `9d39270`):** 1433/1433 (100%) with
+  `uv run --locked --extra dev python -m pytest -q tests`, no failures or skipped
+  tests (1225/1225 before); `test_project_isolation.py` 1/1. List tools take
+  `limit`, `marker` and `include_total_count` and report `count`, `limit`,
+  `has_next` and `next_marker`, and `total_count` only on request; `offset` is
+  removed. 42 tools ask the API for one page (`limit + 1` items after the
+  marker): 37 through their openstacksdk list call and 5 through Aodh, Barbican
+  and Gnocchi paging; 15 page a full listing in memory. When the server ignores
+  the marker (the answer starts with the collection's first item, which the
+  marker carries, or holds the marked item) or the paged request raises an SDK
+  error, that call lists everything without paging parameters and pages in
+  memory; an error unrelated to paging fails that listing too and is
+  reported. `total_count` applies the tool's own filter. The 380 cases of
+  `tests/test_large_listings.py` check, against a simulated cloud with 1,200
+  resources per listing, the page size and fields, `total_count` on request, a
+  `next_marker` walk that returns every item once against a server that honors
+  markers and, for the 37 SDK-paged tools, one that ignores them and one whose
+  paged requests fail, that those tools read at most `limit + 1` items of
+  their collection per page, that the openstacksdk proxy methods they call
+  take query parameters, and that API calls per method do not grow from 30 to
+  1,200 resources. Ten existing test files were updated for the new
+  parameters and call shapes (`limit=51`, `project_id` filters, `page`,
+  Gnocchi `sorts`). ruff reports no findings in `src` and `tests`.
+- **Live paging and tool checks (2026-12-04 UTC; full for list tools; same
+  working tree):** Kolla 2026.2 lab, in-process client, openstacksdk 4.26.0.
+  *Paging:* with `LIST_MAX_LIMIT=1`, each of the 57 list tools was walked from
+  `include_total_count=true` through every `next_marker`; temporary resources
+  (keypairs, security groups, server groups, a network with subnets, a
+  router, floating IPs, a volume with snapshots, a Heat stack, a shared image
+  with two member projects, and a load balancer with two listeners, a pool
+  with two members and an L7 policy with two rules) gave the lists at least
+  two items where the lab allowed. 56/57 tools returned exactly `total_count`
+  items without repeats, up to 435 pages; `get_secret_stores` needs Barbican
+  multiple secret stores. Barbican secrets, containers and orders, Aodh
+  alarms and Cinder backups, groups and transfers held no items, so their
+  marker path was not exercised. The servers honored the marker for Nova
+  servers, Neutron, Cinder volumes and snapshots, Glance images, Keystone
+  domains, Gnocchi resources and Octavia listeners, members and L7 rules; Nova
+  keypairs and server groups, Keystone roles and services, Octavia providers
+  and quotas, and Glance image members fell back to a full listing. A first
+  live run found four defects that the unit tests had not: the SDK aborting
+  an endless loop when a server ignores `limit` (keypairs, roles, services,
+  providers) and Octavia quotas failing with HTTP 500 on a marker were not
+  handled; `Proxy.server_migrations()` takes no query parameters;
+  `total_count` counted items the tool filters out (images, networks,
+  subnets); and Gnocchi's unsorted marker paging repeated resources (127
+  entries for 124). All were fixed before the runs reported here. *Tools:*
+  `scripts/live_tool_check.py` with `ALLOW_MODIFY_OPERATIONS=true`, 900 s per
+  state: 128 tools registered, 119 called, 257/260 calls and 63/63 final-state
+  checks; the 3 failed calls are the same script-side cases as on 2026-11-30
+  (`get_secret_stores` with one secret store, `set_project` with the
+  unimplemented `tags`, and `set_load_balancer_quota` reset of an unknown
+  project ID). The supplementary success-path script of 2026-11-30 was not
+  rerun. All test resources were deleted and confirmed absent; the two user
+  VMs stayed ACTIVE.

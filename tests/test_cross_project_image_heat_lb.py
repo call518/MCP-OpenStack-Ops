@@ -93,7 +93,9 @@ def test_default_load_balancer_list_is_unchanged(conn, enabled):
 
     result = lb_core.get_load_balancer_list()
 
-    conn.load_balancer.load_balancers.assert_called_once_with()
+    # Octavia filters by the current project; the check below stays.
+    conn.load_balancer.load_balancers.assert_called_once_with(
+        project_id=CURRENT, limit=51)
     assert [row['id'] for row in result['load_balancers']] == ['lb-a']
     assert 'scope' not in result
 
@@ -180,12 +182,13 @@ async def test_load_balancer_list_keeps_other_projects(conn, enabled):
                                                       _lb('lb-b', OTHER)]
 
     reply = json.loads(await _tool('get_load_balancer_list')(
-        all_projects=True, limit=1))
+        all_projects=True, limit=2, include_total_count=True))
 
     result = reply['result']
-    assert [row['id'] for row in result['load_balancers']] == ['lb-a']
+    assert [row['id'] for row in result['load_balancers']] == ['lb-a', 'lb-b']
     assert result['load_balancers'][0]['project_name'] == 'alpha'
-    assert (result['total_count'], result['has_next']) == (2, True)
+    assert (result['total_count'], result['has_next']) == (2, False)
+    # scope covers the projects of the page read.
     assert result['scope'] == {'all_projects': True, 'projects_in_result': 2}
 
 

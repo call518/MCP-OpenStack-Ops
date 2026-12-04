@@ -9,11 +9,12 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
+from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
 @mcp.tool()
-async def get_image_detail_list(image_name: str = "", all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
+async def get_image_detail_list(image_name: str = "", all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
+                                include_total_count: bool = False) -> str:
     """
     Get detailed list of all images with comprehensive metadata.
 
@@ -34,18 +35,22 @@ async def get_image_detail_list(image_name: str = "", all_projects: bool = False
             Requires ALLOW_CROSS_PROJECT_READ=true on the server. Public images
             are visible to everyone, so check scope.warning.
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
 
     Returns:
         Comprehensive image list in JSON format with detailed metadata,
         properties, tags, visibility, protected, owner and status information.
     """
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     try:
         logger.info("Fetching detailed image list")
         # The default call keeps its original arguments.
-        images = (_get_image_detail_list(all_projects=True) if all_projects
-                  else _get_image_detail_list())
+        # A lookup by name searches every image; a listing reads one page.
+        listing_page = None if image_name.strip() else page
+        images = (_get_image_detail_list(all_projects=True, page=listing_page)
+                  if all_projects else _get_image_detail_list(page=listing_page))
         image_name = image_name.strip()
         if image_name:
             images = [row for row in images
@@ -62,7 +67,7 @@ async def get_image_detail_list(image_name: str = "", all_projects: bool = False
         if all_projects:
             response["scope"] = shared_items_scope(images)
 
-        paginate_key(response, 'images', limit, offset, drop=('count',))
+        paginate_key(response, 'images', page, drop=('count',))
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:

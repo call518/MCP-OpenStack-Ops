@@ -11,12 +11,13 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
+from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.storage import CINDER_UNAVAILABLE
 
 
 @mcp.tool()
-async def get_volume_snapshots(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
+async def get_volume_snapshots(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
+                               include_total_count: bool = False) -> str:
     """
     Get list of volume snapshots.
     
@@ -34,15 +35,17 @@ async def get_volume_snapshots(all_projects: bool = False, limit: int = DEFAULT_
             Requires ALLOW_CROSS_PROJECT_READ=true on the server; a disabled or denied
             request is reported as an error, never as current-project results.
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
 
     Returns:
         List of volume snapshots with detailed information in JSON format.
     """
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     try:
         logger.info("Fetching volume snapshots")
-        snapshots = _get_volume_snapshots(all_projects=all_projects)
+        snapshots = _get_volume_snapshots(all_projects=all_projects, page=page)
         
         result = {
             "timestamp": datetime.now().isoformat(),
@@ -53,7 +56,7 @@ async def get_volume_snapshots(all_projects: bool = False, limit: int = DEFAULT_
         if all_projects:
             result["scope"] = cross_project_items_scope(snapshots)
         
-        paginate_key(result, 'snapshots', limit, offset, drop=('total_snapshots',))
+        paginate_key(result, 'snapshots', page, drop=('total_snapshots',))
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except CrossProjectReadError as error:

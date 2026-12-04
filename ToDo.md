@@ -106,18 +106,26 @@ On hold because no option gives reliable control without a precondition.
 
 ## Large listings
 
-Since 2026-12-04 every list tool returns one page (`limit`/`offset`, capped by
-`LIST_MAX_LIMIT`), and the per-item lookups that grew with the result size are
-gone (see List paging in [README](README.md#-openstack-cli-vs-mcp-tools-mapping)).
-`tests/test_large_listings.py` checks this against a simulated cloud only.
+Since 2026-12-04 every list tool returns one page (`limit`/`marker`, capped by
+`LIST_MAX_LIMIT`), 42 of them ask the OpenStack API for that page only, and the
+per-item lookups that grew with the result size are gone (see List paging in
+[README](README.md#-openstack-cli-vs-mcp-tools-mapping)).
+`tests/test_large_listings.py` checks this against a simulated cloud, and a
+2026-12-04 live check walked every list tool on the Kolla lab (see
+[validation](docs/validation.md)).
 
-- [ ] **Read only the requested page from the OpenStack APIs**
-  - The tools still list the whole collection and slice it, so the response is
-    small but the API and SDK cost still grows with the project: a simulated
-    5,000-server listing took about 8 seconds of local SDK processing alone.
-  - Use the APIs' `limit`/`marker` instead. Open points: offset paging over a
-    marker API, the client-side project ownership checks, and searches that must
-    scan every item.
+- [ ] **Paging on a cloud with many items**
+  - The live check used up to 435 items per list on one node. Repeat it on a
+    larger cloud, and for Barbican secrets, containers and orders and Cinder
+    transfers, which held no items in the lab.
+- [ ] **Listings that still read everything for each page**
+
+| Where | Why |
+|---|---|
+| Memory-paged tools: `search_instances` and `get_instance` searches and name or ID lookups, `get_flavors`, `get_hypervisor_details`, `get_service_status`, `get_floating_ip_pools`, `get_gnocchi_metrics`, `get_user_list`, `get_role_assignments`, `get_volume_qos`, `get_secret_stores`, `get_heat_stack_details`, `get_network_qos_policies`, `get_compute_agents`, `get_availability_zones`, `get_server_migrations` (`Proxy.server_migrations()` takes no query parameters) | Substring matching, sorting, merged or aggregated listings, REST calls without paging, or items without IDs |
+| Paths inside API-paged tools | Lookups by name (`floating_ip`, `image_name`), `get_load_balancer_pools` with a listener (Octavia rejects `listener_id`), `get_server_migrations` without an instance, `get_heat_stacks` with `all_projects` |
+| Servers or SDK paths that do not page | Upstream code (2026-12-04): Nova keypairs (the SDK sends microversion 2.10; paging needs 2.35), server groups (offset only); Cinder transfers (SDK 3.55; paging needs 3.59); Glance image members. Seen on the live lab: keypairs, server groups, Keystone roles and services (the server ignores `limit`, so the SDK stops an endless loop), Octavia providers and quotas (quotas fail with HTTP 500 when a marker is sent) and image members fell back to a full listing; Keystone domains honored the marker |
+
 - [ ] **Remaining per-item lookups (low impact)**
 
 | Item | Detail |
@@ -125,21 +133,17 @@ gone (see List paging in [README](README.md#-openstack-cli-vs-mcp-tools-mapping)
 | `get_quota` | Lists the rules of each security group separately to count them; one rule listing for the project would do |
 | `get_quota`, `get_resource_monitoring` | Below compute microversion 2.47, look up each server's flavor without a cache |
 | `get_flavors` | Below compute microversion 2.61, read each flavor's extra specs separately |
-| Bounded by the page | `get_load_balancer_list` reads listeners per load balancer; `get_load_balancer_pools` reads members per pool (Octavia lists members per pool only); `get_gnocchi_metrics` with `resource_id` reads each metric of the page |
+| Bounded by the page | Listeners per load balancer, members per pool, subnets per network, interface ports per router, the network of each subnet, and each metric of `get_gnocchi_metrics` with `resource_id` |
 
-- [ ] **Listings that read every API page**
-  - `get_alarms` reads every Aodh page and `get_gnocchi_metrics` every Gnocchi
-    resource page before returning one page; their API calls grow with the
-    number of alarms or resources.
+- [ ] **Marker edge cases**
+  - A server that ignores the marker is detected when its answer starts with
+    the collection's first item or holds the marked item. If that first item
+    is deleted between two calls and the marked item lies beyond the page, the
+    first page can come back again.
+  - With `all_projects`, `scope` covers the projects of the page read, not
+    the whole listing.
   - `get_gnocchi_resources` with `history=true` returns no `next_marker` for
     revisions.
-- [ ] **Offset stability**
-  - Pages are cut from a fresh listing on every call, so a resource created or
-    deleted between two calls can shift items: one may be skipped or repeated.
-- [ ] **Live check of paging**
-  - Paging is live unverified. A small lab can check it: set
-    `LIST_MAX_LIMIT=2` and follow `next_offset` on each list tool with more
-    than two items.
 
 ## Service status reporting
 

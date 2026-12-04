@@ -8,13 +8,14 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds
+from ..paging import DEFAULT_PAGE_LIMIT, Page
 
 
 @mcp.tool()
 async def get_load_balancer_list(
     limit: int = DEFAULT_PAGE_LIMIT,
-    offset: int = 0,
+    marker: str = "",
+    include_total_count: bool = False,
     all_projects: bool = False
 ) -> str:
     """
@@ -23,7 +24,7 @@ async def get_load_balancer_list(
     Functions:
     - Lists all load balancers in the OpenStack cluster
     - Provides detailed load balancer information including VIP, vip_qos_policy_id, status, listeners
-    - Supports pagination for large environments (limit/offset)
+    - Supports pagination for large environments (limit/marker)
     - Shows listener count and basic listener information for each load balancer
     - Displays provisioning and operating status for troubleshooting
     
@@ -35,7 +36,9 @@ async def get_load_balancer_list(
     
     Args:
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
         all_projects: If True, include every project the credential's Octavia
             policy allows (like 'openstack loadbalancer list' as an
             administrator); rows carry project_id and project_name. Requires
@@ -44,17 +47,17 @@ async def get_load_balancer_list(
             result.scope.warning.
         
     Returns:
-        One page of load balancers in result.load_balancers with the page
-        fields count, total_count, limit, offset, has_next and next_offset
+        One page of load balancers in result.load_balancers, read from
+        Octavia as one page, with the page fields count, limit, has_next and
+        next_marker (and total_count on request)
     """
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     try:
-        logger.info(f"Getting load balancer list (limit={limit}, offset={offset})")
+        logger.info(f"Getting load balancer list (limit={page.limit}, marker={page.marker})")
         # The default call keeps its original arguments.
         cross_project = {'all_projects': True} if all_projects else {}
         result = _get_load_balancer_list(
-            limit=limit,
-            offset=offset,
+            page=page,
             **cross_project
         )
         

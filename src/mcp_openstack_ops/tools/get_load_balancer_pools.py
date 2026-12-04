@@ -8,7 +8,7 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds
+from ..paging import DEFAULT_PAGE_LIMIT, Page
 from ..services.load_balancer import set_load_balancer_pool as _pool_query
 
 
@@ -16,7 +16,8 @@ from ..services.load_balancer import set_load_balancer_pool as _pool_query
 async def get_load_balancer_pools(listener_name_or_id: str = "",
                                   pool_name_or_id: str = "",
                                   limit: int = DEFAULT_PAGE_LIMIT,
-                                  offset: int = 0) -> str:
+                                  marker: str = "",
+                                  include_total_count: bool = False) -> str:
     """
     Get load balancer pools, optionally filtered by listener, or show one pool.
     
@@ -38,14 +39,16 @@ async def get_load_balancer_pools(listener_name_or_id: str = "",
             pool with provisioning_status, operating_status and its client
             certificate (tls_container_ref); listener_name_or_id is ignored.
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
 
     Returns:
         JSON string containing one page of pools (result.pools) with member
-        information and the page fields count, total_count, limit, offset,
-        has_next and next_offset
+        information and the page fields count, limit, has_next and
+        next_marker (and total_count on request)
     """
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     try:
         if pool_name_or_id:
             result = _pool_query(action="show", pool_name_or_id=pool_name_or_id)
@@ -54,7 +57,7 @@ async def get_load_balancer_pools(listener_name_or_id: str = "",
         logger.info(f"Getting load balancer pools (listener filter: {listener_name_or_id if listener_name_or_id else 'none'})")
         result = _get_load_balancer_pools(
             listener_name_or_id=listener_name_or_id if listener_name_or_id else None,
-            limit=limit, offset=offset,
+            page=page,
         )
         
         response = {

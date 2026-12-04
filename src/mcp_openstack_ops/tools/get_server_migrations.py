@@ -3,7 +3,7 @@
 import json
 
 from ..mcp_main import mcp
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
+from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.compute import set_server_migration as _query
 
 
@@ -13,7 +13,8 @@ async def get_server_migrations(
     migration_id: str = "",
     all_projects: bool = False,
     limit: int = DEFAULT_PAGE_LIMIT,
-    offset: int = 0,
+    marker: str = "",
+    include_total_count: bool = False,
 ) -> str:
     """List server migrations of the current project, or show one migration of
     a server.
@@ -34,7 +35,9 @@ async def get_server_migrations(
             ALLOW_CROSS_PROJECT_READ=true on the server; rows then carry
             project_name, and the result has a scope (check scope.warning).
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
 
     Returns:
         JSON with migrations (or migration): server_id, status,
@@ -42,7 +45,7 @@ async def get_server_migrations(
         os-migrations rows also carry project_id (null before Nova
         microversion 2.80).
     """
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     if migration_id:
         if not instance_name:
             return json.dumps({
@@ -52,5 +55,5 @@ async def get_server_migrations(
         return json.dumps(_query(instance_name, 'show', migration_id=migration_id,
                                  all_projects=all_projects), indent=2)
     result = _query(instance_name, 'list', all_projects=all_projects)
-    return json.dumps(paginate_key(result, 'migrations', limit, offset,
+    return json.dumps(paginate_key(result, 'migrations', page,
                                    drop=('count',)), indent=2)

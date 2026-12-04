@@ -7,6 +7,8 @@ This module contains functions for managing images, image metadata, and image sh
 import logging
 from typing import Any
 
+from ..paging import Page, list_page
+
 # Configure logging
 logger = logging.getLogger(__name__)
 
@@ -76,13 +78,15 @@ def get_image_list() -> list[dict[str, Any]]:
         ]
 
 
-def get_image_detail_list(all_projects: bool = False) -> list[dict[str, Any]]:
+def get_image_detail_list(all_projects: bool = False,
+                          page: Page | None = None) -> list[dict[str, Any]]:
     """
     Get detailed list of images accessible by current project.
 
     Args:
         all_projects: Return every image Glance shows this credential, including
             other projects' private images (requires ALLOW_CROSS_PROJECT_READ=true)
+        page: Read only this page from Glance (default: every image)
 
     Returns:
         List of detailed image information dictionaries for current project
@@ -97,29 +101,22 @@ def get_image_detail_list(all_projects: bool = False) -> list[dict[str, Any]]:
         current_project_id = conn.current_project_id
         images = []
         
-        for image in conn.image.images():
+        def included(image: Any) -> bool:
             # Include images that are accessible by current project:
             # 1. Public images (visibility='public') - accessible to all projects
-            # 2. Community images (visibility='community') - accessible to all projects  
+            # 2. Community images (visibility='community') - accessible to all projects
             # 3. Private images owned by current project (owner=current_project_id)
             # 4. Shared images (visibility='shared') - we include all shared images for now
+            # Glance policy already decided which images are visible.
+            visibility = getattr(image, 'visibility', 'private')
+            return (all_projects or visibility in ('public', 'community', 'shared')
+                    or getattr(image, 'owner', None) == current_project_id)
+
+        # included() also filters total_count, so it counts what is shown.
+        for image in list_page(page, lambda **kw: conn.image.images(**kw), keep=included):
             visibility = getattr(image, 'visibility', 'private')
             owner = getattr(image, 'owner', None)
-            
-            # More permissive filtering - include most accessible images
-            include_image = False
-            
-            if visibility in ['public', 'community']:
-                include_image = True
-            elif visibility == 'shared':
-                # For shared images, we include them all since checking member list is complex
-                include_image = True
-            elif visibility == 'private' and owner == current_project_id or owner == current_project_id:
-                include_image = True
-            # Glance policy already decided which images are visible.
-            include_image = include_image or all_projects
-
-            if include_image:
+            if included(image):
                 images.append({
                     'id': image.id,
                     'name': image.name,
@@ -317,7 +314,9 @@ def set_image_members(action: str, image_name: str, member_project: str | None =
         if action.lower() == 'list':
             members = []
             try:
-                for member in conn.image.members(image.id):
+                # kwargs['page'] reads one page (a member's ID is member_id).
+                for member in list_page(kwargs.get('page'),
+                                        lambda **kw: conn.image.members(image.id, **kw)):
                     members.append({
                         'member_id': member.member_id,
                         'image_id': member.image_id,

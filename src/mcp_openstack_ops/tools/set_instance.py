@@ -191,8 +191,7 @@ async def set_instance(
 
             # One listing of the project, then every given filter must match
             # (AND); paging would let a list change between pages skip targets.
-            listing = _get_instance_details(include_all=True,
-                                            enrich_images=bool(image_contains))
+            listing = _get_instance_details(enrich_images=bool(image_contains))
             if listing.get('success') is False:
                 # Keep the redaction of the search/status queries this replaces.
                 raise RuntimeError('OpenStack instance listing failed')

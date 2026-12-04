@@ -8,6 +8,7 @@ import logging
 from typing import Any
 
 from ..connection import get_openstack_connection
+from ..paging import Page, list_page
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -31,7 +32,9 @@ def set_domains(action: str, domain_name: str | None = None, **kwargs) -> dict[s
         if action.lower() == 'list':
             domains = []
             try:
-                for domain in conn.identity.domains():
+                # kwargs['page'] reads only that page from Keystone.
+                for domain in list_page(kwargs.get('page'),
+                                        lambda **kw: conn.identity.domains(**kw)):
                     domains.append({
                         'id': domain.id,
                         'name': domain.name,
@@ -249,10 +252,13 @@ def get_role_assignments() -> list[dict[str, Any]]:
         raise
 
 
-def get_keypair_list() -> list[dict[str, Any]]:
+def get_keypair_list(page: Page | None = None) -> list[dict[str, Any]]:
     """
     Get list of SSH keypairs for the current project.
-    
+
+    Args:
+        page: Read only this page from Nova (default: every keypair)
+
     Returns:
         List of keypair dictionaries
     """
@@ -262,7 +268,9 @@ def get_keypair_list() -> list[dict[str, Any]]:
         conn = get_openstack_connection()
         keypairs = []
         
-        for keypair in conn.compute.keypairs():
+        # page reads only that page (a keypair's ID is its name).
+        listed = list_page(page, lambda **kw: conn.compute.keypairs(**kw))
+        for keypair in listed:
             keypairs.append({
                 'name': keypair.name,
                 'fingerprint': getattr(keypair, 'fingerprint', 'N/A'),

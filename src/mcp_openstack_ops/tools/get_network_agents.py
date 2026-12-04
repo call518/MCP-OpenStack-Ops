@@ -3,12 +3,13 @@
 import json
 
 from ..mcp_main import mcp
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
+from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.network import set_network_agents as _query
 
 
 @mcp.tool()
-async def get_network_agents(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
+async def get_network_agents(limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
+                             include_total_count: bool = False) -> str:
     """List Neutron agents (like 'openstack network agent list').
 
     This is a cloud-wide administrative API; cloud policy usually restricts it
@@ -16,11 +17,13 @@ async def get_network_agents(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -
 
     Args:
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
 
     Returns:
         JSON with agents, each as Neutron returns it (agent_type, host,
         is_alive, is_admin_state_up, ...).
     """
-    limit, offset = page_bounds(limit, offset)
-    return json.dumps(paginate_key(_query(action="list"), 'agents', limit, offset, drop=('count',)), indent=2)
+    page = Page(limit, marker, include_total_count)
+    return json.dumps(paginate_key(_query(action="list", page=page), 'agents', page, drop=('count',)), indent=2)

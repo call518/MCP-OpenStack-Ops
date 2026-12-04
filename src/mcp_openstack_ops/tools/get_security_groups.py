@@ -12,11 +12,12 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
+from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
 @mcp.tool()
-async def get_security_groups(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
+async def get_security_groups(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
+                              include_total_count: bool = False) -> str:
     """
     Get list of security groups with their rules.
     
@@ -35,16 +36,19 @@ async def get_security_groups(all_projects: bool = False, limit: int = DEFAULT_P
             server. Neutron returns only what the credential may see, so check
             scope.warning.
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
 
     Returns:
         List of security groups with detailed rules in JSON format.
     """
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     try:
         logger.info("Fetching security groups")
         security_groups = await to_thread.run_sync(
-            partial(_get_security_groups, all_projects=all_projects))
+            partial(_get_security_groups, all_projects=all_projects,
+                    page=page))
 
         result = {
             "timestamp": datetime.now().isoformat(),
@@ -55,7 +59,7 @@ async def get_security_groups(all_projects: bool = False, limit: int = DEFAULT_P
             result["scope"] = await to_thread.run_sync(
                 partial(shared_items_scope, security_groups))
 
-        paginate_key(result, 'security_groups', limit, offset, drop=('total_security_groups',))
+        paginate_key(result, 'security_groups', page, drop=('total_security_groups',))
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except Exception as e:

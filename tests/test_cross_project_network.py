@@ -67,7 +67,8 @@ def test_default_owned_lists_stay_current_project(conn, enabled, service, attr):
 
     rows = service()
 
-    getattr(conn.network, attr).assert_called_once_with()
+    # Neutron filters by the current project; the check below stays.
+    getattr(conn.network, attr).assert_called_once_with(project_id=CURRENT)
     assert [row['id'] for row in rows] == ['a']
     assert 'project_name' not in rows[0]
 

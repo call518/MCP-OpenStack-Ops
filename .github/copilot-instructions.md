@@ -138,19 +138,23 @@ except Exception as e:
 - **Pip commands**: Only use `.venv/bin/pip`, never system pip
 
 ## Pagination Support
-Every list tool takes `limit` and `offset` and returns one page through
-`paging.py`:
+Every list tool takes `limit`, `marker` and `include_total_count` and returns
+one page through `paging.py`:
 
 ```python
-limit, offset = page_bounds(limit, offset)   # before try: names LIST_MAX_LIMIT on error
-paginate_key(result, 'volumes', limit, offset, drop=('count',))
+page = Page(limit, marker, include_total_count)  # before try: names LIST_MAX_LIMIT on error
+# service: one API page for its main SDK list call (all items when page is None)
+volumes = list_page(page, lambda **kw: conn.volume.volumes(**kw))
+# tool: adds the page fields; pages in memory when the service did not fetch
+paginate_key(result, 'volumes', page, drop=('count',))
 ```
 
 Default limit: 50 (`DEFAULT_PAGE_LIMIT`), max: the `LIST_MAX_LIMIT` setting
-(default 100). Every page reports `count`, `total_count`, `limit`, `offset`,
-`has_next` and `next_offset`. Page before per-item lookups (images, members),
-and never list a collection once per item. `tests/test_large_listings.py` must
-classify every new read tool.
+(default 100). Every page reports `count`, `limit`, `has_next` and
+`next_marker`; `total_count` only on request. Page before per-item lookups
+(images, members), and never list a collection once per item.
+`tests/test_large_listings.py` must classify every new read tool (API-paged or
+memory-paged).
 
 ## Transport Modes
 - **stdio**: Direct pipe communication via `mcp-config.json.stdio`

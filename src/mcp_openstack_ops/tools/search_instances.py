@@ -12,7 +12,7 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, PAGE_FIELD_NAMES, page_bounds
+from ..paging import DEFAULT_PAGE_LIMIT, Page, page_fields_of
 from ..services.compute import search_instances as _search_instances
 
 
@@ -21,7 +21,8 @@ async def search_instances(
     search_term: str, 
     search_in: str = "name",
     limit: int = DEFAULT_PAGE_LIMIT,
-    offset: int = 0,
+    marker: str = "",
+    include_total_count: bool = False,
     case_sensitive: bool = False,
     all_projects: bool = False
 ) -> str:
@@ -38,7 +39,9 @@ async def search_instances(
         search_term: Term to search for (supports partial matching)
         search_in: Field to search in ('name', 'status', 'host', 'flavor', 'image', 'availability_zone', 'all')
         limit: Most matching instances to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Matches to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
         case_sensitive: If True, performs case-sensitive search (default: False)
         all_projects: If True, include every project the credential's OpenStack
             policy allows (like 'openstack server list --all-projects'). Requires
@@ -47,17 +50,20 @@ async def search_instances(
         
     Returns:
         One page of matching instances (matching_instances) with the page
-        fields count, total_count, limit, offset, has_next and next_offset
+        fields count, limit, has_next and next_marker (and total_count on
+        request). Matching needs every instance, so the server lists them
+        all and pages the matches
     """
-    limit, offset = page_bounds(limit, offset)
+    Page(limit, marker, include_total_count)  # reports an invalid LIST_MAX_LIMIT
     try:
-        logger.info(f"Searching instances for '{search_term}' in '{search_in}' with limit {limit}, offset {offset}")
+        logger.info(f"Searching instances for '{search_term}' in '{search_in}' with limit {limit}, marker {marker}")
         
         search_result = await to_thread.run_sync(partial(_search_instances,
             search_term=search_term, 
             search_fields=search_in.split(',') if search_in else ['name', 'id'],
             limit=limit,
-            offset=offset,
+            marker=marker or None,
+            include_total_count=include_total_count,
             case_sensitive=case_sensitive,
             with_pagination=True,
             all_projects=all_projects,
@@ -71,7 +77,7 @@ async def search_instances(
             "timestamp": datetime.now().isoformat(),
             "search_info": search_info,
             "matching_instances": search_result.get('instances', []),
-            **{name: search_result.get(name) for name in PAGE_FIELD_NAMES},
+            **page_fields_of(search_result),
         }
         if all_projects:
             result["scope"] = search_result.get("scope")

@@ -8,6 +8,7 @@ from openstack import connection
 
 # Import connection management from separate module
 from .connection import get_openstack_connection, reset_connection_cache
+from .paging import Page, list_page
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -229,7 +230,9 @@ def set_identity_groups(action: str, group_name: str | None = None, **kwargs) ->
         if action.lower() == 'list':
             groups = []
             try:
-                for group in conn.identity.groups():
+                # kwargs['page'] reads only that page from Keystone.
+                for group in list_page(kwargs.get('page'),
+                                       lambda **kw: conn.identity.groups(**kw)):
                     groups.append({
                         'id': group.id,
                         'name': group.name,
@@ -327,7 +330,9 @@ def set_roles(action: str, role_name: str | None = None, **kwargs) -> dict[str, 
         if action.lower() == 'list':
             roles = []
             try:
-                for role in conn.identity.roles():
+                # kwargs['page'] reads only that page from Keystone.
+                for role in list_page(kwargs.get('page'),
+                                      lambda **kw: conn.identity.roles(**kw)):
                     roles.append({
                         'id': role.id,
                         'name': role.name,
@@ -391,9 +396,11 @@ def set_roles(action: str, role_name: str | None = None, **kwargs) -> dict[str, 
         }
 
 
-def get_services() -> dict[str, Any]:
+def get_services(page: Page | None = None) -> dict[str, Any]:
     """
     List the Keystone service catalog (like 'openstack service list').
+
+    With a page, only that page is read from Keystone.
 
     Returns:
         Services with id, name, type, description and enabled, or a failure
@@ -402,7 +409,7 @@ def get_services() -> dict[str, Any]:
         conn = get_openstack_connection()
         services = []
         try:
-            for service in conn.identity.services():
+            for service in list_page(page, lambda **kw: conn.identity.services(**kw)):
                 services.append({
                     'id': service.id,
                     'name': service.name,

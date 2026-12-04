@@ -3,19 +3,22 @@
 import json
 
 from ..mcp_main import mcp
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
+from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.key_manager import get_secret_stores as _query
 
 
 @mcp.tool()
-async def get_secret_stores(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
+async def get_secret_stores(limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
+                            include_total_count: bool = False) -> str:
     """List Barbican secret store backends. Only clouds that enable multiple
     secret store backends serve this API; others return an error.
 
     Args:
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
     """
-    limit, offset = page_bounds(limit, offset)
-    return json.dumps(paginate_key(_query(), 'secret_stores', limit, offset,
+    page = Page(limit, marker, include_total_count)
+    return json.dumps(paginate_key(_query(), 'secret_stores', page,
                                    drop=('count',)), indent=2, default=str)

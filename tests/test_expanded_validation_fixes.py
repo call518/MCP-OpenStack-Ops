@@ -94,7 +94,8 @@ async def test_instance_filter_max_matches(monkeypatch, env, total, acted):
 
     assert service.call_count == acted
     listing.assert_called_once()
-    assert listing.call_args.kwargs['include_all'] is True
+    # One full listing (no page): paging could skip targets between pages.
+    assert 'page' not in listing.call_args.kwargs
     if not acted:
         assert 'INSTANCE_FILTER_MAX_MATCHES' in result, result
         assert 'no action was taken' in result
@@ -334,8 +335,10 @@ def test_search_case_and_offset(monkeypatch, sensitive, term, offset, expected):
         not kw.get('instance_names') or r['id'] in kw['instance_names']]})
     monkeypatch.setattr(connection, 'get_openstack_connection', Mock())
     monkeypatch.setattr(compute, 'get_instance_details', query)
+    # A search marker is the position in the matches.
     result = compute.search_instances(term, ['name'], limit=2,
-                                      offset=offset, case_sensitive=sensitive)
+                                      marker=str(offset) if offset else None,
+                                      case_sensitive=sensitive)
     assert [r['id'] for r in result] == expected
 
 
@@ -346,8 +349,8 @@ async def test_search_tools_forward_case_and_offset(monkeypatch, tool):
     service = Mock(return_value={'instances': []})
     monkeypatch.setattr(module, '_search_instances', service)
     target = getattr(getattr(module, tool), 'fn', getattr(module, tool))
-    await target(search_term='Web', offset=3, case_sensitive=True)
-    assert service.call_args.kwargs['offset'] == 3
+    await target(search_term='Web', marker='3', case_sensitive=True)
+    assert service.call_args.kwargs['marker'] == '3'
     assert service.call_args.kwargs['case_sensitive'] is True
     assert service.call_args.kwargs['with_pagination'] is True
 
@@ -362,13 +365,15 @@ def test_search_pagination_metadata(monkeypatch, offset, expected, has_next):
         'instances': [r for r in rows if not kw.get('instance_names')
                       or r['id'] in kw['instance_names']],
     }))
-    result = compute.search_instances('web', ['name'], limit=2, offset=offset,
-                                      with_pagination=True)
+    result = compute.search_instances('web', ['name'], limit=2,
+                                      marker=str(offset) if offset else None,
+                                      with_pagination=True,
+                                      include_total_count=True)
     assert [r['id'] for r in result['instances']] == expected
     assert {key: result[key] for key in ('count', 'total_count', 'limit',
-                                         'offset', 'has_next', 'next_offset')} == {
-        'count': len(expected), 'total_count': 3, 'limit': 2, 'offset': offset,
-        'has_next': has_next, 'next_offset': 2 if has_next else None}
+                                         'has_next', 'next_marker')} == {
+        'count': len(expected), 'total_count': 3, 'limit': 2,
+        'has_next': has_next, 'next_marker': '2' if has_next else None}
 
 
 @pytest.mark.asyncio
@@ -376,8 +381,7 @@ def test_search_pagination_metadata(monkeypatch, offset, expected, has_next):
 async def test_search_tools_preserve_query_and_page_metadata(monkeypatch, tool):
     import json
     module = importlib.import_module('mcp_openstack_ops.tools.' + tool)
-    page = {'count': 1, 'total_count': 3, 'limit': 2, 'offset': 0,
-            'has_next': True, 'next_offset': 2}
+    page = {'count': 1, 'limit': 2, 'has_next': True, 'next_marker': '2'}
     service = Mock(return_value={'instances': [{'id': 'owned'}],
                                  **page, 'search_info': {}})
     monkeypatch.setattr(module, '_search_instances', service)

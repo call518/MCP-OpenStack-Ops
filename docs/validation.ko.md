@@ -1145,3 +1145,50 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   메서드별 API 호출 수가 늘지 않는지 확인합니다. 기존 테스트 파일 8개를 새 필드와 호출
   형태에 맞게 고쳤습니다. 변경한 파일에 대한 ruff 지적은 0건입니다. 페이지 처리는 live
   클라우드에서 실행하지 않았습니다(⚠️ Live unverified).
+- **목록 도구를 OpenStack API 수준에서 페이지 처리한 뒤 로컬 단위 테스트 (2026-12-04,
+  `9d39270` 기반의 커밋 전 작업 트리):** `uv run --locked --extra dev python -m pytest -q
+  tests`로 1433/1433 (100%), 실패와 skip 없음(이전 1225/1225).
+  `test_project_isolation.py`는 1/1. 목록 도구는 `limit`, `marker`,
+  `include_total_count`를 받고 `count`, `limit`, `has_next`, `next_marker`를 보고하며,
+  `total_count`는 요청할 때만 보고합니다. `offset`은 제거했습니다. 도구 42개는 API에 한
+  페이지(marker 다음 `limit + 1`개)를 요청합니다. 37개는 openstacksdk 목록 호출로, 5개는
+  Aodh, Barbican, Gnocchi의 페이지 처리로 요청합니다. 15개는 전체 목록을 메모리에서
+  나눕니다. 서버가 marker를 무시하거나(응답이 marker에 담긴 컬렉션 첫 항목으로 시작하거나
+  marker 항목을 포함) 페이지 요청이 SDK 오류를 내면 그 호출은 페이지 파라미터 없이 전체를
+  나열해 메모리에서 나눕니다. 페이지 처리와 관계없는 오류는 그 나열도 실패시키고
+  보고됩니다. `total_count`는 도구 자체의 필터를 적용합니다.
+  `tests/test_large_listings.py`의 380건은 목록마다 리소스 1,200개를 흉내 낸 클라우드로
+  페이지 크기와 필드, 요청 시 `total_count`, marker를 따르는 서버와 (SDK로 페이지를 읽는
+  도구 37개는) marker를 무시하는 서버와 페이지 요청이 실패하는 서버에서 `next_marker`
+  순회가 모든 항목을 한 번씩 반환하는지, 이 도구들이 페이지마다 컬렉션에서 최대
+  `limit + 1`개만 읽는지, 이들이 호출하는 openstacksdk proxy 메서드가 query 파라미터를
+  받는지, 리소스가 30개에서 1,200개로 늘어도 메서드별 API 호출 수가 늘지 않는지
+  확인합니다. 기존 테스트 파일 10개를 새 파라미터와 호출 형태(`limit=51`, `project_id`
+  필터, `page`, Gnocchi `sorts`)에 맞게 고쳤습니다. `src`와 `tests`에 대한 ruff 지적은
+  0건입니다.
+- **live 페이지 처리와 도구 점검 (2026-12-04 UTC, 목록 도구는 전체, 같은 작업 트리):**
+  Kolla 2026.2 랩, in-process 클라이언트, openstacksdk 4.26.0. *페이지 처리:*
+  `LIST_MAX_LIMIT=1`로 목록 도구 57개를 `include_total_count=true`부터 모든
+  `next_marker`까지 순회했습니다. 임시 리소스(keypair, 보안 그룹, server group, subnet이
+  있는 네트워크, 라우터, floating IP, 스냅샷이 있는 볼륨, Heat stack, member 프로젝트 두
+  개가 있는 shared 이미지, 리스너 두 개·member 두 개인 pool·rule 두 개인 L7 정책이 있는
+  로드밸런서)로 랩이 허용하는 범위에서 목록마다 항목을 두 개 이상 만들었습니다. 57개 중
+  56개가 반복 없이 정확히 `total_count`개를 반환했고(최대 435페이지),
+  `get_secret_stores`는 Barbican 다중 secret store가 필요합니다. Barbican
+  secret·container·order, Aodh 알람, Cinder backup·group·transfer는 항목이 없어 marker
+  경로가 실행되지 않았습니다. 서버가 marker를 따른 경우: Nova 서버, Neutron, Cinder
+  볼륨·스냅샷, Glance 이미지, Keystone domain, Gnocchi 리소스, Octavia
+  리스너·member·L7 rule. 전체 나열로 대체된 경우: Nova keypair·server group, Keystone
+  role·service, Octavia provider·quota, Glance 이미지 member. 첫 live 실행에서 단위
+  테스트가 놓친 결함 네 가지를 찾았습니다. 서버가 `limit`을 무시할 때 SDK가 무한 반복을
+  멈추는 경우(keypair, role, service, provider)와 marker를 받은 Octavia quota의 HTTP
+  500을 처리하지 못했고, `Proxy.server_migrations()`는 query 파라미터를 받지 않으며,
+  `total_count`가 도구가 걸러 내는 항목까지 셌고(이미지, 네트워크, subnet), 정렬하지 않은
+  Gnocchi marker 페이지 처리가 리소스를 반복했습니다(124개에 127건). 모두 여기 기록한
+  실행 전에 고쳤습니다. *도구:* `ALLOW_MODIFY_OPERATIONS=true`, 상태당 900 s로
+  `scripts/live_tool_check.py`를 실행: 등록 도구 128개 중 119개 호출, 호출 257/260과
+  최종 상태 점검 63/63. 실패한 호출 3건은 2026-11-30과 같은 스크립트 쪽 사례입니다(secret
+  store가 하나인 `get_secret_stores`, 구현하지 않은 `tags`를 쓴 `set_project`, 알 수
+  없는 프로젝트 ID로 한 `set_load_balancer_quota` reset). 2026-11-30의 보조 성공 경로
+  스크립트는 다시 실행하지 않았습니다. 테스트 리소스는 모두 삭제되어 없음을 확인했고,
+  사용자 VM 두 대는 ACTIVE를 유지했습니다.

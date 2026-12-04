@@ -11,7 +11,7 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, PAGE_FIELD_NAMES, page_bounds
+from ..paging import DEFAULT_PAGE_LIMIT, Page, page_fields_of
 from ..settings import list_max_limit
 
 
@@ -21,7 +21,8 @@ async def get_instance_details(
     instance_ids: str = "",
     all_instances: bool = False,
     limit: int | None = None,
-    offset: int = 0,
+    marker: str = "",
+    include_total_count: bool = False,
     all_projects: bool = False
 ) -> str:
     """
@@ -43,7 +44,9 @@ async def get_instance_details(
             page at a time (default: False)
         limit: Most instances to return (default 50, or the server's
             LIST_MAX_LIMIT with all_instances=True; at most LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
         all_projects: If True, include every project the credential's OpenStack
             policy allows (like 'openstack server list --all-projects'). Requires
             ALLOW_CROSS_PROJECT_READ=true on the server; a disabled or denied
@@ -51,13 +54,14 @@ async def get_instance_details(
 
     Returns:
         One page of instance details in JSON (instance_details) with the page
-        fields count, total_count, limit, offset, has_next and next_offset.
+        fields count, limit, has_next and next_marker (and total_count on
+        request). Without names, Nova returns only this page.
     """
     if limit is None:
         limit = list_max_limit() if all_instances else DEFAULT_PAGE_LIMIT
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     try:
-        logger.info(f"Fetching instance details - names: {instance_names}, ids: {instance_ids}, all: {all_instances}, limit: {limit}, offset: {offset}")
+        logger.info(f"Fetching instance details - names: {instance_names}, ids: {instance_ids}, all: {all_instances}, limit: {page.limit}, marker: {page.marker}")
 
         names_list = None
         ids_list = None
@@ -78,8 +82,7 @@ async def get_instance_details(
         details_result = await to_thread.run_sync(partial(_get_instance_details,
             instance_names=(None if all_instances or not combined_names_ids
                             else combined_names_ids),
-            limit=limit,
-            offset=offset,
+            page=page,
             all_projects=all_projects
         ))
 
@@ -99,7 +102,7 @@ async def get_instance_details(
                 "all_projects": all_projects
             },
             "instance_details": details_result.get('instances', []),
-            **{name: details_result.get(name) for name in PAGE_FIELD_NAMES},
+            **page_fields_of(details_result),
         }
         if all_projects:
             result["scope"] = details_result.get("scope")

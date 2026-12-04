@@ -11,6 +11,8 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from ..paging import Page, list_page
+
 # Configure logging
 logger = logging.getLogger(__name__)
 
@@ -97,13 +99,16 @@ def _get_global_heat_stacks() -> list[dict[str, Any]]:
     return stacks
 
 
-def get_heat_stacks(all_projects: bool = False) -> list[dict[str, Any]]:
+def get_heat_stacks(all_projects: bool = False,
+                    page: Page | None = None) -> list[dict[str, Any]]:
     """
     Get list of Heat stacks for current project.
 
     Args:
         all_projects: List stacks of every project with Heat's global_tenant
             query (requires ALLOW_CROSS_PROJECT_READ=true and Heat policy)
+        page: Read only this page from Heat (current project only; default:
+            every stack)
 
     Returns:
         List of stack dictionaries for current project
@@ -115,7 +120,7 @@ def get_heat_stacks(all_projects: bool = False) -> list[dict[str, Any]]:
         from ..connection import get_openstack_connection
         conn = get_openstack_connection()
         
-        stacks_iterator = conn.orchestration.stacks()
+        stacks_iterator = list_page(page, lambda **kw: conn.orchestration.stacks(**kw))
         current_project_id = conn.current_project_id
         if not current_project_id:
             raise ValueError('A project-scoped connection is required')

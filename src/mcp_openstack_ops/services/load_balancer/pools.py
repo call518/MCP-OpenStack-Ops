@@ -9,7 +9,7 @@ import logging
 from typing import Any
 
 from ...connection import get_openstack_connection
-from ...paging import page_bounds, page_fields
+from ...paging import Page, list_page
 
 logger = logging.getLogger(__name__)
 
@@ -97,20 +97,21 @@ def _pool_relations(pool) -> dict[str, Any]:
 
 
 def get_load_balancer_pools(listener_name_or_id: str | None = None,
-                            limit: int = 50, offset: int = 0) -> dict[str, Any]:
+                            page: Page | None = None) -> dict[str, Any]:
     """
     Get one page of load balancer pools, optionally filtered by listener.
 
     Args:
         listener_name_or_id: Optional listener name or ID to filter pools
-        limit: Most pools to return (capped by LIST_MAX_LIMIT)
-        offset: Pools to skip
+        page: The page to return (default: the first 50). Without a listener,
+            Octavia returns only this page; a listener's pools are filtered
+            here, because Octavia rejects listener_id, and paged in memory.
 
     Returns:
         Pools with their members and the standard page fields. Octavia lists
         members per pool, so members are read for this page's pools only.
     """
-    limit, offset = page_bounds(limit, offset)
+    page = page or Page()
     try:
         conn = get_openstack_connection()
         
@@ -124,17 +125,16 @@ def get_load_balancer_pools(listener_name_or_id: str | None = None,
                 }
             
             # Octavia rejects ?listener_id= on GET /pools; filter client-side.
-            pools = [
+            pools = page.slice([
                 pool for pool in conn.load_balancer.pools()
                 if listener.id in resource_ref_ids(pool, 'listener_id', 'listeners')
-            ]
+            ])
         else:
-            # Get all pools
-            pools = list(conn.load_balancer.pools())
-        
-        total = len(pools)
+            # One page of pools from Octavia
+            pools = page.fetch(lambda **kw: conn.load_balancer.pools(**kw))
+
         pool_details = []
-        for pool in pools[offset:offset + limit]:
+        for pool in pools:
             # Get members for this pool
             members = list(conn.load_balancer.members(pool.id))
             member_summary = []
@@ -170,7 +170,7 @@ def get_load_balancer_pools(listener_name_or_id: str | None = None,
         return {
             'success': True,
             'pools': pool_details,
-            **page_fields(total, limit, offset),
+            **page.fields(len(pool_details)),
             'filter': f'listener: {listener_name_or_id}' if listener_name_or_id else 'all pools'
         }
         
@@ -438,7 +438,8 @@ def set_load_balancer_pool(action: str, pool_name_or_id: str = "", name: str = "
         }
 
 
-def get_load_balancer_pool_members(pool_name_or_id: str) -> dict[str, Any]:
+def get_load_balancer_pool_members(pool_name_or_id: str,
+                                   page: Page | None = None) -> dict[str, Any]:
     """
     Get members for a specific load balancer pool.
     
@@ -466,7 +467,8 @@ def get_load_balancer_pool_members(pool_name_or_id: str) -> dict[str, Any]:
         
         # Get pool members
         member_details = []
-        for member in conn.load_balancer.members(pool):
+        # page reads only that page of the pool's members.
+        for member in list_page(page, lambda **kw: conn.load_balancer.members(pool, **kw)):
             member_info = {
                 'id': member.id,
                 'name': getattr(member, 'name', ''),

@@ -105,7 +105,7 @@ SHUTOFF 상태인 인스턴스를 찾아줘
 
 **사용 도구:** `get_project_details(all_projects=true)`, `get_instance_details(all_projects=true)`, `get_instances_by_status(all_projects=true)`, `search_instances(all_projects=true)`, `get_volume_list(all_projects=true)`, `get_volume_snapshots(all_projects=true)`, `get_network_details(all_projects=true)`, `get_routers(all_projects=true)`, `get_security_groups(all_projects=true)`, `get_floating_ips(all_projects=true)`, `get_volume_backups(all_projects=true)`, `get_volume_groups(all_projects=true)`, `get_server_groups(all_projects=true)`, `get_image_detail_list(all_projects=true)`, `get_heat_stacks(all_projects=true)`, `get_load_balancer_list(all_projects=true)`
 
-**흐름:** 사용자가 전체 프로젝트나 다른 프로젝트에 대해 물을 때만 `all_projects=true`를 넘깁니다. 행은 `project_name`(없으면 `project_id`)으로 묶고, 페이지가 `has_next: true`를 보고하면 `offset=next_offset`으로 다음 페이지를 읽어 어떤 프로젝트도 잘리지 않게 합니다. `scope.projects_in_result`를 보고하고, `scope.warning`이 있으면 결과가 현재 프로젝트만 다룰 수 있다고 알립니다. "Cross-project reads are disabled" 오류는 운영자가 `ALLOW_CROSS_PROJECT_READ=true`를 설정하지 않았다는 뜻이고, 정책 거부 오류는 자격 증명에 권한이 없다는 뜻입니다. 이런 요청을 `all_projects` 없이 다시 시도한 결과를 클라우드 전체 결과처럼 제시하지 마세요. 한 프로젝트의 리소스 수는 그 프로젝트의 이름이나 ID와 `all_projects=true`로 `get_project_details`를 호출해 얻습니다. 이름이 여러 프로젝트와 일치하면 ID로 다시 호출합니다.
+**흐름:** 사용자가 전체 프로젝트나 다른 프로젝트에 대해 물을 때만 `all_projects=true`를 넘깁니다. 행은 `project_name`(없으면 `project_id`)으로 묶고, 페이지가 `has_next: true`를 보고하면 `marker=next_marker`로 다음 페이지를 읽어 어떤 프로젝트도 잘리지 않게 합니다. `scope.projects_in_result`를 보고하고, `scope.warning`이 있으면 결과가 현재 프로젝트만 다룰 수 있다고 알립니다. "Cross-project reads are disabled" 오류는 운영자가 `ALLOW_CROSS_PROJECT_READ=true`를 설정하지 않았다는 뜻이고, 정책 거부 오류는 자격 증명에 권한이 없다는 뜻입니다. 이런 요청을 `all_projects` 없이 다시 시도한 결과를 클라우드 전체 결과처럼 제시하지 마세요. 한 프로젝트의 리소스 수는 그 프로젝트의 이름이나 ID와 `all_projects=true`로 `get_project_details`를 호출해 얻습니다. 이름이 여러 프로젝트와 일치하면 ID로 다시 호출합니다.
 
 ### 🖼️ 이미지 작업
 
@@ -436,22 +436,34 @@ Post-Action Status:
 - 한 페이지는 기본 50개, 최대 서버의 `LIST_MAX_LIMIT`(기본값 100)개입니다.
   `all_instances=true`이고 `limit`이 없는 `get_instance`와 `get_instance_details`는
   `LIST_MAX_LIMIT`을 씁니다.
-- 각 페이지는 `count`, `total_count`, `limit`, `offset`, `has_next`,
-  `next_offset`을 보고합니다. `get_compute_agents`와 `get_availability_zones`는
-  목록별로 `pagination` 아래에 보고하고, `get_gnocchi_resources`는 `marker`와
-  `next_marker`로 페이지를 넘깁니다.
-- `has_next`가 true이면 일부만 받은 것입니다. 전체 개수는 `count`가 아니라
-  `total_count`입니다. 다음 페이지는 `offset=next_offset`으로 읽습니다.
-- 한 번의 호출로 모든 항목을 반환하는 방법은 없습니다. `include_all`은 없습니다.
+- 각 페이지는 `count`, `limit`, `has_next`, `next_marker`를 보고합니다.
+  `get_compute_agents`와 `get_availability_zones`는 목록별로 `pagination` 아래에
+  보고합니다. 다음 페이지는 `marker=next_marker`로 읽습니다. marker는 해석할 필요가
+  없는 값이며, 그 값을 반환한 도구에서만 씁니다.
+- 대부분의 목록 도구는 OpenStack API에 그 페이지만 요청합니다. 서버가 marker를
+  무시하거나 페이지 요청이 실패하면(예: HTTP 400이나 500, 또는 `limit`을 무시하는
+  서버) 그 호출은 전체를 나열해 서버 안에서 페이지를 나눕니다. 결과는 정확하지만 더
+  느립니다. 페이지 처리와 관계없는 오류는 그대로 보고합니다. 검색, 정렬하거나 합친 목록, 하이퍼바이저 합계는 항상 전체를
+  나열합니다.
+- 도구가 API가 반환한 항목을 걸러 내면 한 페이지가 `limit`보다 적거나 비어 있을 수
+  있습니다. 다음 페이지가 있는지는 여전히 `has_next`로 알 수 있습니다.
+- `count`는 이 페이지의 크기입니다. 전체 개수가 필요하면 `include_total_count=true`를
+  넘깁니다. 그러면 `total_count`가 모든 항목을 세며, 이때 컬렉션 전체를 나열합니다.
+- 한 번의 호출로 모든 항목을 반환하는 방법은 없습니다. `offset`과 `include_all`은
+  없습니다.
 
 ```bash
 # Browse a large project page by page
-get_instance_details(limit=50, offset=0)     # First 50 instances
-get_instance_details(limit=50, offset=50)    # Next 50 instances
+get_instance_details(all_instances=True)                     # First page
+get_instance_details(all_instances=True, marker="<next_marker>")  # Next page
 
 # Any list tool pages the same way
-get_volume_list(limit=100, offset=100)       # Volumes 101-200
+get_volume_list(limit=100)                                   # First 100 volumes
+get_volume_list(limit=100, marker="<next_marker>")           # Next 100
+
+# The total needs a full listing, so ask for it only when needed
+get_volume_list(limit=1, include_total_count=True)           # total_count
 
 # Search with pagination
-search_instances("web", "name", limit=20, offset=0, case_sensitive=False)
+search_instances("web", "name", limit=20, case_sensitive=False)
 ```

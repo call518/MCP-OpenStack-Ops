@@ -9,11 +9,12 @@ import logging
 from typing import Any
 
 from ...connection import get_openstack_connection
+from ...paging import Page, list_page
 
 logger = logging.getLogger(__name__)
 
 
-def get_load_balancer_availability_zones() -> dict[str, Any]:
+def get_load_balancer_availability_zones(page: Page | None = None) -> dict[str, Any]:
     """
     Get load balancer availability zones.
     
@@ -23,7 +24,10 @@ def get_load_balancer_availability_zones() -> dict[str, Any]:
     try:
         conn = get_openstack_connection()
         
-        zones = list(conn.load_balancer.availability_zones())
+        # Zones are keyed by name; page reads only that page.
+        zones = (page.fetch(lambda **kw: conn.load_balancer.availability_zones(**kw),
+                            key=lambda item: getattr(item, 'name', None))
+                 if page is not None else list(conn.load_balancer.availability_zones()))
         
         zone_details = []
         for zone in zones:
@@ -129,7 +133,7 @@ def set_load_balancer_availability_zone(action: str, **kwargs) -> dict[str, Any]
         }
 
 
-def get_load_balancer_flavors() -> dict[str, Any]:
+def get_load_balancer_flavors(page: Page | None = None) -> dict[str, Any]:
     """
     Get load balancer flavors.
     
@@ -139,7 +143,7 @@ def get_load_balancer_flavors() -> dict[str, Any]:
     try:
         conn = get_openstack_connection()
         
-        flavors = list(conn.load_balancer.flavors())
+        flavors = list_page(page, lambda **kw: conn.load_balancer.flavors(**kw))
         
         flavor_details = []
         for flavor in flavors:
@@ -247,7 +251,7 @@ def set_load_balancer_flavor(action: str, **kwargs) -> dict[str, Any]:
         }
 
 
-def get_load_balancer_providers() -> dict[str, Any]:
+def get_load_balancer_providers(page: Page | None = None) -> dict[str, Any]:
     """
     Get load balancer providers.
     
@@ -257,7 +261,10 @@ def get_load_balancer_providers() -> dict[str, Any]:
     try:
         conn = get_openstack_connection()
         
-        providers = list(conn.load_balancer.providers())
+        # Providers are keyed by name; page reads only that page.
+        providers = (page.fetch(lambda **kw: conn.load_balancer.providers(**kw),
+                                key=lambda item: getattr(item, 'name', None))
+                     if page is not None else list(conn.load_balancer.providers()))
         
         provider_details = []
         for provider in providers:
@@ -282,7 +289,8 @@ def get_load_balancer_providers() -> dict[str, Any]:
         }
 
 
-def get_load_balancer_quotas(project_id: str = "") -> dict[str, Any]:
+def get_load_balancer_quotas(project_id: str = "",
+                             page: Page | None = None) -> dict[str, Any]:
     """
     Get load balancer quotas.
     
@@ -310,7 +318,8 @@ def get_load_balancer_quotas(project_id: str = "") -> dict[str, Any]:
                 'quota': quota_info
             }
         else:
-            quotas = list(conn.load_balancer.quotas())
+            # page reads only that page (a quota's ID is its project ID).
+            quotas = list_page(page, lambda **kw: conn.load_balancer.quotas(**kw))
             quota_details = []
             for quota in quotas:
                 quota_info = {

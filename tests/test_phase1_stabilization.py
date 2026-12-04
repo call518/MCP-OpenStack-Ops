@@ -48,10 +48,7 @@ def test_shared_subnet_visibility_keeps_private_resources_isolated(
     assert [row['id'] for row in result[0]['subnets']] == ['subnet']
     assert 'Subnet subnet' not in caplog.text
     assert 'Network shared-id' not in caplog.text
-    # "all" reads one subnet listing for every network; one network is
-    # looked up by ID.
-    proxy.subnets.assert_called_once_with(
-        **({} if selection == 'all' else {'network_id': 'shared-id'}))
+    proxy.subnets.assert_called_once_with(network_id='shared-id')
 
 
 @pytest.mark.asyncio
@@ -120,9 +117,10 @@ def test_summary_status_filters_nova_without_image_or_volume_calls(monkeypatch):
     monkeypatch.setattr(connection, 'get_current_project_id', lambda: 'project')
     result = compute.get_instances_by_status('ACTIVE', enrich_images=False)
     assert [row['id'] for row in result['instances']] == ['a']
-    assert (result['total_count'], result['has_next']) == (1, False)
+    assert (result['count'], result['has_next']) == (1, False)
+    # One page (limit + 1) of servers, filtered by Nova.
     conn.compute.servers.assert_called_once_with(
-        details=True, all_projects=False, status='ACTIVE')
+        details=True, all_projects=False, status='ACTIVE', limit=51)
     conn.image.get_image.assert_not_called()
     conn.block_storage.get_volume.assert_not_called()
 
@@ -154,7 +152,7 @@ async def test_network_sdk_work_does_not_block_event_loop(monkeypatch):
     principal = users.RequestIdentity(Mock(), 'user', 'project', (), 'request')
     seen = []
 
-    def query(name):
+    def query(name, **kwargs):
         seen.append((threading.get_ident(), users._identity.get()))
         return []
 

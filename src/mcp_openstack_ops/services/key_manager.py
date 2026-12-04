@@ -18,7 +18,7 @@ import re
 from typing import Any
 
 from ..connection import get_openstack_connection
-from ..paging import page_bounds, page_fields
+from ..paging import Page
 
 MAX_LIMIT = 1000
 _UUID = re.compile(r'^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')
@@ -144,15 +144,24 @@ def _list_raw(conn: Any, collection: str, limit: int, offset: int,
     return items[:limit], max(total, offset + len(items))
 
 
+def _list_page(conn: Any, collection: str, page: Page,
+               **filters: Any) -> list[dict[str, Any]]:
+    """Read one page of a Barbican collection; the marker is an offset."""
+    start = page.position()
+    items, total = _list_raw(conn, collection, page.limit, start, **filters)
+    page.record_window(start, len(items), total)
+    return items
+
+
 # ---------------------------------------------------------------------------
 # Read operations
 # ---------------------------------------------------------------------------
 
-def get_secrets(name: str = '', secret_type: str = '', limit: int = 50,
-                offset: int = 0) -> dict[str, Any]:
+def get_secrets(name: str = '', secret_type: str = '',
+                page: Page | None = None) -> dict[str, Any]:
     """List one page of secret metadata in the current project; with name,
     show one secret."""
-    limit, offset = page_bounds(limit, offset)
+    page = page or Page()
     try:
         conn = get_openstack_connection()
         if name:
@@ -168,44 +177,44 @@ def get_secrets(name: str = '', secret_type: str = '', limit: int = 50,
                 secret['consumers_error'] = str(exc)
             return {'success': True, 'secret': secret}
         filters = {'secret_type': secret_type} if secret_type else {}
-        items, total = _list_raw(conn, 'secrets', limit, offset, **filters)
+        items = _list_page(conn, 'secrets', page, **filters)
         return {'success': True, 'secrets': [_secret_dict(item) for item in items],
-                **page_fields(total, limit, offset)}
+                **page.fields(len(items))}
     except Exception as exc:
         return _failure('Barbican secret query', exc)
 
 
-def get_secret_containers(name: str = '', limit: int = 50,
-                          offset: int = 0) -> dict[str, Any]:
+def get_secret_containers(name: str = '',
+                          page: Page | None = None) -> dict[str, Any]:
     """List one page of containers in the current project; with name, show
     one container."""
-    limit, offset = page_bounds(limit, offset)
+    page = page or Page()
     try:
         conn = get_openstack_connection()
         if name:
             return {'success': True,
                     'container': _container_dict(_resolve(conn, 'container', name))}
-        items, total = _list_raw(conn, 'containers', limit, offset)
+        items = _list_page(conn, 'containers', page)
         return {'success': True,
                 'containers': [_container_dict(item) for item in items],
-                **page_fields(total, limit, offset)}
+                **page.fields(len(items))}
     except Exception as exc:
         return _failure('Barbican container query', exc)
 
 
-def get_secret_orders(order_id: str = '', limit: int = 50,
-                      offset: int = 0) -> dict[str, Any]:
+def get_secret_orders(order_id: str = '',
+                      page: Page | None = None) -> dict[str, Any]:
     """List one page of key-generation orders; with order_id (ID or href),
     show one order."""
-    limit, offset = page_bounds(limit, offset)
+    page = page or Page()
     try:
         conn = get_openstack_connection()
         if order_id:
             return {'success': True, 'order': _order_dict(
                 _api(conn, 'get', f'/orders/{_ref_id(order_id)}'))}
-        items, total = _list_raw(conn, 'orders', limit, offset)
+        items = _list_page(conn, 'orders', page)
         return {'success': True, 'orders': [_order_dict(item) for item in items],
-                **page_fields(total, limit, offset)}
+                **page.fields(len(items))}
     except Exception as exc:
         return _failure('Barbican order query', exc)
 

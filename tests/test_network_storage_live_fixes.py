@@ -54,6 +54,15 @@ def conn(monkeypatch):
     )
     value.volume = value.block_storage
     value.network.networks.return_value = []
+
+    def get_network(network_id):
+        # A paged subnet listing looks up only its subnets' networks.
+        for listed in value.network.networks.return_value:
+            if listed.id == network_id:
+                return listed
+        raise sdk_exceptions.NotFoundException()
+
+    value.network.get_network.side_effect = get_network
     value.network.subnets.return_value = []
     value.network.ips.return_value = []
     _install(monkeypatch, value)
@@ -398,7 +407,9 @@ async def test_port_read_reports_qos_policies_and_description(conn, action, key)
     assert port['qos_network_policy_id'] == 'qos-net'
     assert port['description'] == 'vip'
     assert port['project_id'] == 'project-a'
-    conn.network.ports.assert_called_once_with(project_id='project-a')
+    # A list reads one page (limit + 1); a show looks the port up in full.
+    paging = {'limit': 51} if action == 'list' else {}
+    conn.network.ports.assert_called_once_with(project_id='project-a', **paging)
 
 
 def _vrrp_port():
@@ -433,7 +444,7 @@ async def test_port_list_all_projects_shows_other_project_ports(conn, monkeypatc
     result = json.loads(await handler(all_projects=True))
 
     assert result['success'] is True, result
-    conn.network.ports.assert_called_once_with()
+    conn.network.ports.assert_called_once_with(limit=51)
     [row] = result['ports']
     assert (row['project_id'], row['project_name']) == ('service-project', 'service')
     assert row['qos_policy_id'] == 'qos-vip'

@@ -25,5 +25,5 @@ Numbers and monitoring
 - Gnocchi metrics vcpus, memory, and disk.root.size record flavor sizes, not usage.
 
 Large projects
-- Every list tool returns one page: 50 items by default, at most the server's LIST_MAX_LIMIT. Each page reports count, total_count, has_next and next_offset (under pagination.<list> when a result holds several lists; get_gnocchi_resources uses next_marker).
-- When has_next is true the page is partial: give total_count as the total, never count. Read more pages with offset=next_offset only when the user needs every item; otherwise narrow the query by name or filter.
+- Every list tool returns one page: 50 items by default, at most the server's LIST_MAX_LIMIT. Each page reports count, has_next and next_marker (under pagination.<list> when a result holds several lists). A page can hold fewer items than limit, even none, while has_next is true.
+- When has_next is true the page is partial: never give count as the total. For a total, call again with include_total_count=true and report total_count. Read more pages with marker=next_marker only when the user needs every item; otherwise narrow the query by name or filter.

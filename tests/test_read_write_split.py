@@ -107,7 +107,11 @@ async def test_get_tool_routes_to_service_action(monkeypatch, tool, kwargs, expe
     query = _patch_query(monkeypatch, tool)
     assert json.loads(await invoke(tool, **kwargs)) == {'success': True}
     args, call_kwargs = expected
-    query.assert_called_once_with(*args, **call_kwargs)
+    query.assert_called_once()
+    # List actions also pass the page to read; the routing is the rest.
+    passed = {key: value for key, value in query.call_args.kwargs.items()
+              if key != 'page'}
+    assert (query.call_args.args, passed) == (args, call_kwargs)
 
 
 @pytest.mark.asyncio

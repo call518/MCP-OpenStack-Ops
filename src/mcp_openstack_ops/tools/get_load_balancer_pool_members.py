@@ -7,11 +7,12 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
+from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
 @mcp.tool()
-async def get_load_balancer_pool_members(pool_name_or_id: str, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
+async def get_load_balancer_pool_members(pool_name_or_id: str, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
+                                         include_total_count: bool = False) -> str:
     """
     Get members for a specific OpenStack load balancer pool.
 
@@ -30,16 +31,18 @@ async def get_load_balancer_pool_members(pool_name_or_id: str, limit: int = DEFA
     Args:
         pool_name_or_id: Pool name or ID to query members for
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
         
     Returns:
         JSON string containing member details for the pool
     """
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     try:
         from ..functions import get_load_balancer_pool_members
         
-        result = get_load_balancer_pool_members(pool_name_or_id)
+        result = get_load_balancer_pool_members(pool_name_or_id, page=page)
         
         response = {
             "timestamp": datetime.now().isoformat(),
@@ -47,7 +50,7 @@ async def get_load_balancer_pool_members(pool_name_or_id: str, limit: int = DEFA
             "result": result
         }
         
-        paginate_key(response["result"], 'members', limit, offset, drop=('member_count',))
+        paginate_key(response["result"], 'members', page, drop=('member_count',))
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:

@@ -9,6 +9,7 @@ import logging
 from typing import Any
 
 from ...connection import get_openstack_connection
+from ...paging import Page, list_page
 from .pools import resource_ref_ids
 
 logger = logging.getLogger(__name__)
@@ -18,7 +19,8 @@ def _monitor_pool_ids(monitor) -> list:
     return resource_ref_ids(monitor, 'pool_id', 'pools')
 
 
-def get_load_balancer_health_monitors(pool_name_or_id: str = "") -> dict[str, Any]:
+def get_load_balancer_health_monitors(pool_name_or_id: str = "",
+                                      page: Page | None = None) -> dict[str, Any]:
     """
     Get health monitors, optionally filtered by pool.
     
@@ -48,7 +50,8 @@ def get_load_balancer_health_monitors(pool_name_or_id: str = "") -> dict[str, An
                 }
         
         # Get health monitors
-        for monitor in conn.load_balancer.health_monitors():
+        # page reads only that page of health monitors from Octavia.
+        for monitor in list_page(page, lambda **kw: conn.load_balancer.health_monitors(**kw)):
             # If pool filter is specified, only include monitors for that pool
             pool_ids = _monitor_pool_ids(monitor)
             if target_pool and target_pool.id not in pool_ids:

@@ -101,17 +101,25 @@ root로 실행됩니다. 전제 조건 없이 확실하게 통제할 방법이 �
 
 ## 대량 목록
 
-2026-12-04부터 모든 목록 도구는 한 페이지(`limit`/`offset`, 상한
-`LIST_MAX_LIMIT`)를 반환하고, 결과 크기에 비례해 늘던 항목별 조회를 없앴습니다
+2026-12-04부터 모든 목록 도구는 한 페이지(`limit`/`marker`, 상한
+`LIST_MAX_LIMIT`)를 반환하고, 그중 42개는 OpenStack API에 그 페이지만 요청하며,
+결과 크기에 비례해 늘던 항목별 조회를 없앴습니다
 ([README](README.ko.md#-openstack-cli와-mcp-도구-매핑)의 목록 페이지 처리 참고).
-`tests/test_large_listings.py`는 이를 흉내 낸 클라우드로만 확인합니다.
+`tests/test_large_listings.py`는 이를 흉내 낸 클라우드로 확인하고, 2026-12-04
+live check에서 Kolla 랩의 모든 목록 도구를 순회했습니다([검증 기록](docs/validation.ko.md)
+참고).
 
-- [ ] **OpenStack API에서 요청한 페이지만 읽기**
-  - 도구는 여전히 컬렉션 전체를 받아 잘라 내므로, 응답은 작지만 API와 SDK
-    비용은 프로젝트 크기에 따라 늘어남. 서버 5,000대를 흉내 낸 목록에서 로컬 SDK
-    처리만 약 8초 걸림.
-  - 대신 API의 `limit`/`marker`를 사용. 남은 문제: marker API 위의 offset 페이지
-    처리, 클라이언트 쪽 프로젝트 소유권 검사, 모든 항목을 훑어야 하는 검색.
+- [ ] **항목이 많은 클라우드에서 페이지 처리**
+  - live check는 노드 하나에서 목록당 최대 435개 항목을 썼음. 더 큰 클라우드에서, 그리고
+    랩에 항목이 없던 Barbican secret·container·order와 Cinder transfer로 다시 확인.
+- [ ] **페이지마다 여전히 전체를 읽는 목록**
+
+| 위치 | 이유 |
+|---|---|
+| 메모리 페이지 도구: `search_instances`와 `get_instance`의 검색·이름/ID 조회, `get_flavors`, `get_hypervisor_details`, `get_service_status`, `get_floating_ip_pools`, `get_gnocchi_metrics`, `get_user_list`, `get_role_assignments`, `get_volume_qos`, `get_secret_stores`, `get_heat_stack_details`, `get_network_qos_policies`, `get_compute_agents`, `get_availability_zones`, `get_server_migrations`(`Proxy.server_migrations()`가 query 파라미터를 받지 않음) | 부분 일치 검색, 정렬, 합치거나 집계한 목록, 페이지 처리가 없는 REST 호출, ID가 없는 항목 |
+| API 페이지 도구 안의 경로 | 이름으로 찾는 조회(`floating_ip`, `image_name`), 리스너를 준 `get_load_balancer_pools`(Octavia가 `listener_id`를 거부), 인스턴스 없는 `get_server_migrations`, `all_projects`인 `get_heat_stacks` |
+| 페이지 처리를 하지 않는 서버나 SDK 경로 | upstream 코드(2026-12-04): Nova keypair(SDK가 microversion 2.10을 보내지만 페이지 처리는 2.35부터), server group(offset만 지원), Cinder transfer(SDK 3.55, 페이지 처리는 3.59부터), Glance 이미지 member. live 랩에서 확인: keypair, server group, Keystone role·service(서버가 `limit`을 무시해 SDK가 무한 반복을 멈춤), Octavia provider·quota(quota는 marker를 보내면 HTTP 500), 이미지 member가 전체 나열로 대체됨. Keystone domain은 marker를 따름 |
+
 - [ ] **남은 항목별 조회 (영향 낮음)**
 
 | 항목 | 내용 |
@@ -119,21 +127,15 @@ root로 실행됩니다. 전제 조건 없이 확실하게 통제할 방법이 �
 | `get_quota` | 개수를 세려고 보안 그룹마다 rule을 따로 조회함. 프로젝트의 rule 목록 한 번이면 충분 |
 | `get_quota`, `get_resource_monitoring` | compute microversion 2.47 미만에서 서버마다 flavor를 캐시 없이 조회 |
 | `get_flavors` | compute microversion 2.61 미만에서 flavor마다 extra specs를 따로 조회 |
-| 페이지 크기로 제한됨 | `get_load_balancer_list`는 로드밸런서마다 listener를, `get_load_balancer_pools`는 pool마다 member를 조회(Octavia는 pool별로만 member를 나열함), `resource_id`를 준 `get_gnocchi_metrics`는 페이지의 metric마다 조회 |
+| 페이지 크기로 제한됨 | 로드밸런서마다 listener, pool마다 member, 네트워크마다 subnet, 라우터마다 인터페이스 포트, subnet마다 그 네트워크, `resource_id`를 준 `get_gnocchi_metrics`의 metric마다 조회 |
 
-- [ ] **API 페이지를 모두 읽는 목록**
-  - `get_alarms`는 Aodh의 모든 페이지를, `get_gnocchi_metrics`는 Gnocchi
-    리소스의 모든 페이지를 읽은 뒤 한 페이지를 반환함. 알람이나 리소스 수에 따라
-    API 호출이 늘어남.
+- [ ] **marker 경계 상황**
+  - marker를 무시하는 서버는 응답이 컬렉션의 첫 항목으로 시작하거나 marker 항목을
+    포함할 때 감지됨. 두 호출 사이에 그 첫 항목이 삭제되고 marker 항목이 페이지
+    밖에 있으면 첫 페이지가 다시 나올 수 있음.
+  - `all_projects`일 때 `scope`는 전체 목록이 아니라 읽은 페이지의 프로젝트만 다룸.
   - `history=true`인 `get_gnocchi_resources`는 revision의 `next_marker`를 반환하지
     않음.
-- [ ] **offset 안정성**
-  - 호출할 때마다 새로 받은 목록에서 페이지를 잘라 내므로, 두 호출 사이에 생성되거나
-    삭제된 리소스 때문에 항목이 밀려 하나가 빠지거나 반복될 수 있음.
-- [ ] **페이지 처리 live 확인**
-  - 페이지 처리는 live 미확인. 작은 랩에서도 확인 가능:
-    `LIST_MAX_LIMIT=2`로 설정하고 항목이 두 개보다 많은 목록 도구마다
-    `next_offset`을 따라감.
 
 ## 서비스 상태 보고
 

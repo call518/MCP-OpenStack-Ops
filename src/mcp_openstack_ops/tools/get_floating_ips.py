@@ -9,11 +9,12 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
+from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
 @mcp.tool()
-async def get_floating_ips(floating_ip: str = "", all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
+async def get_floating_ips(floating_ip: str = "", all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
+                           include_total_count: bool = False) -> str:
     """
     Get list of floating IPs with their associations.
     
@@ -35,16 +36,21 @@ async def get_floating_ips(floating_ip: str = "", all_projects: bool = False, li
             server. Neutron returns only what the credential may see, so check
             scope.warning.
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
 
     Returns:
         List of floating IPs with detailed association information in JSON format.
         Each floating IP includes qos_policy_id (null when no QoS policy is attached).
     """
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     try:
         logger.info("Fetching floating IPs")
-        floating_ips = _get_floating_ips(all_projects=all_projects)
+        # A lookup searches every floating IP; a listing reads one page.
+        floating_ips = _get_floating_ips(
+            all_projects=all_projects,
+            page=None if floating_ip.strip() else page)
         floating_ip = floating_ip.strip()
         if floating_ip:
             floating_ips = [
@@ -63,7 +69,7 @@ async def get_floating_ips(floating_ip: str = "", all_projects: bool = False, li
         if all_projects:
             result["scope"] = shared_items_scope(floating_ips)
 
-        paginate_key(result, 'floating_ips', limit, offset, drop=('total_floating_ips',))
+        paginate_key(result, 'floating_ips', page, drop=('total_floating_ips',))
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except Exception as e:

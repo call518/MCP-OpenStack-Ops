@@ -8,22 +8,25 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_keys
+from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_keys
 
 
 @mcp.tool()
-async def get_availability_zones(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
+async def get_availability_zones(limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
+                                 include_total_count: bool = False) -> str:
     """
     List availability zones and their status
     
     Args:
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
 
     Returns:
         JSON string with availability zones information
     """
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     try:
         logger.info("Getting availability zones")
         
@@ -37,7 +40,7 @@ async def get_availability_zones(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 
         
         if isinstance(zones_result.get('availability_zones'), dict):
             paginate_keys(zones_result['availability_zones'],
-                          ('compute', 'network', 'volume'), limit, offset)
+                          ('compute', 'network', 'volume'), page)
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:

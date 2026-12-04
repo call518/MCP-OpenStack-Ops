@@ -6,6 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from mcp_openstack_ops.paging import Page
 from mcp_openstack_ops.services import gnocchi
 
 OWN = {"id": "res-a", "project_id": "project-a", "type": "instance",
@@ -38,13 +39,19 @@ def test_client_uses_session_interface_and_region(client):
 
 
 def test_resource_search_is_project_scoped_with_filters(client):
-    client.resource.search.return_value = [OWN]
+    client.resource.search.return_value = [OWN, dict(OWN, id="res-z")]
     result = gnocchi.get_gnocchi_resources(
-        "instance", filters='{"display_name": "vm1"}', limit=1)
+        "instance", filters='{"display_name": "vm1"}', page=Page(1))
     query = client.resource.search.call_args.kwargs["query"]
     assert query == {"and": [{"=": {"project_id": "project-a"}},
                              {"=": {"display_name": "vm1"}}]}
-    assert result["success"] and result["next_marker"] == "res-a"
+    # One Gnocchi request for limit + 1 resources tells whether more exist,
+    # sorted by ID: without a unique sort key Gnocchi's marker paging repeats
+    # and skips resources.
+    assert client.resource.search.call_args.kwargs["limit"] == 2
+    assert client.resource.search.call_args.kwargs["sorts"] == ["id:asc"]
+    assert result["success"] and result["has_next"] and result["next_marker"]
+    assert [row["id"] for row in result["resources"]] == ["res-a"]
 
 
 @pytest.mark.parametrize("filters", ["[1]", "not-json"])
@@ -63,9 +70,9 @@ def test_measure_limit_bounds_are_enforced(client, limit):
 def test_resource_limit_follows_list_max_limit(client, monkeypatch, limit, expected):
     monkeypatch.delenv("LIST_MAX_LIMIT", raising=False)
     client.resource.search.return_value = []
-    result = gnocchi.get_gnocchi_resources(limit=limit)
+    result = gnocchi.get_gnocchi_resources(page=Page(limit))
     assert result["limit"] == expected
-    assert client.resource.search.call_args.kwargs["limit"] == expected
+    assert client.resource.search.call_args.kwargs["limit"] == expected + 1
 
 
 def test_resource_in_other_project_is_rejected(client):
@@ -90,16 +97,17 @@ def test_metrics_for_resource_are_detailed(client):
 
 def test_metric_listing_flattens_project_resources(client):
     client.resource.search.return_value = [OWN]
-    result = gnocchi.get_gnocchi_metrics(limit=1)
+    result = gnocchi.get_gnocchi_metrics(page=Page(1, include_total_count=True))
     assert result["metrics"][0]["name"] == "cpu"
     assert result["total_count"] == 2 and result["has_next"]
-    assert gnocchi.get_gnocchi_metrics(limit=1, offset=1)["metrics"][0]["name"] == "memory.usage"
+    rest = gnocchi.get_gnocchi_metrics(page=Page(1, result["next_marker"]))
+    assert rest["metrics"][0]["name"] == "memory.usage"
 
 
 def test_metric_listing_reads_every_resource_page(client):
     pages = [[dict(OWN, id=f"res-{i}") for i in range(gnocchi.MAX_LIMIT)], [OWN]]
     client.resource.search.side_effect = lambda **kw: pages[0 if kw["marker"] is None else 1]
-    result = gnocchi.get_gnocchi_metrics(limit=5)
+    result = gnocchi.get_gnocchi_metrics(page=Page(5, include_total_count=True))
     assert result["total_count"] == 2 * (gnocchi.MAX_LIMIT + 1)
     assert client.resource.search.call_args.kwargs["marker"] == f"res-{gnocchi.MAX_LIMIT - 1}"
 

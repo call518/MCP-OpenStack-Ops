@@ -104,7 +104,7 @@ OpenStack permissions; see the [cross-project reads guide](cross-project-guide.m
 
 **Tools used:** `get_project_details(all_projects=true)`, `get_instance_details(all_projects=true)`, `get_instances_by_status(all_projects=true)`, `search_instances(all_projects=true)`, `get_volume_list(all_projects=true)`, `get_volume_snapshots(all_projects=true)`, `get_network_details(all_projects=true)`, `get_routers(all_projects=true)`, `get_security_groups(all_projects=true)`, `get_floating_ips(all_projects=true)`, `get_volume_backups(all_projects=true)`, `get_volume_groups(all_projects=true)`, `get_server_groups(all_projects=true)`, `get_image_detail_list(all_projects=true)`, `get_heat_stacks(all_projects=true)`, `get_load_balancer_list(all_projects=true)`
 
-**Flow:** Pass `all_projects=true` only when the user asks about all or other projects. Group rows by `project_name` (fall back to `project_id`), and when a page reports `has_next: true`, read the next pages with `offset=next_offset` so no project is cut off. Report `scope.projects_in_result`; when `scope.warning` is present, say the result may cover only the current project. A "Cross-project reads are disabled" error means the operator has not set `ALLOW_CROSS_PROJECT_READ=true`; a policy-denial error means the credential lacks permission. Never retry such a request without `all_projects` and present it as cloud-wide. For one project's resource counts, call `get_project_details` with that project's name or ID and `all_projects=true`; if the name matches several projects, retry with the ID.
+**Flow:** Pass `all_projects=true` only when the user asks about all or other projects. Group rows by `project_name` (fall back to `project_id`), and when a page reports `has_next: true`, read the next pages with `marker=next_marker` so no project is cut off. Report `scope.projects_in_result`; when `scope.warning` is present, say the result may cover only the current project. A "Cross-project reads are disabled" error means the operator has not set `ALLOW_CROSS_PROJECT_READ=true`; a policy-denial error means the credential lacks permission. Never retry such a request without `all_projects` and present it as cloud-wide. For one project's resource counts, call `get_project_details` with that project's name or ID and `all_projects=true`; if the name matches several projects, retry with the ID.
 
 ### 🖼️ Image operations
 
@@ -439,22 +439,36 @@ items at once:
 - A page holds 50 items by default and at most the server's `LIST_MAX_LIMIT`
   (default 100). `get_instance` and `get_instance_details` with
   `all_instances=true` and no `limit` use `LIST_MAX_LIMIT`.
-- Each page reports `count`, `total_count`, `limit`, `offset`, `has_next` and
-  `next_offset`. `get_compute_agents` and `get_availability_zones` report them
-  per list under `pagination`; `get_gnocchi_resources` pages with `marker` and
-  `next_marker`.
-- When `has_next` is true, the page is partial: `total_count` is the total, not
-  `count`. Pass `offset=next_offset` for the next page.
-- Nothing returns every item in one call; there is no `include_all`.
+- Each page reports `count`, `limit`, `has_next` and `next_marker`.
+  `get_compute_agents` and `get_availability_zones` report them per list under
+  `pagination`. Pass `marker=next_marker` for the next page; the marker is
+  opaque and belongs to the tool that returned it.
+- Most list tools ask the OpenStack API for that page only. When the server
+  ignores the marker or the paged request fails (for example HTTP 400 or 500,
+  or a server that ignores `limit`), the call lists everything and pages in the
+  server, which is correct but slower. An error unrelated to paging is
+  reported. Searches, sorted or merged listings and
+  hypervisor totals always list everything.
+- A page can hold fewer items than `limit`, even none, when the tool filters
+  what the API returned; `has_next` still tells whether more pages exist.
+- `count` is the size of this page. For the total, pass
+  `include_total_count=true`: `total_count` then counts every item, which lists
+  the whole collection.
+- Nothing returns every item in one call; there is no `offset` or
+  `include_all`.
 
 ```bash
 # Browse a large project page by page
-get_instance_details(limit=50, offset=0)     # First 50 instances
-get_instance_details(limit=50, offset=50)    # Next 50 instances
+get_instance_details(all_instances=True)                     # First page
+get_instance_details(all_instances=True, marker="<next_marker>")  # Next page
 
 # Any list tool pages the same way
-get_volume_list(limit=100, offset=100)       # Volumes 101-200
+get_volume_list(limit=100)                                   # First 100 volumes
+get_volume_list(limit=100, marker="<next_marker>")           # Next 100
+
+# The total needs a full listing, so ask for it only when needed
+get_volume_list(limit=1, include_total_count=True)           # total_count
 
 # Search with pagination
-search_instances("web", "name", limit=20, offset=0, case_sensitive=False)
+search_instances("web", "name", limit=20, case_sensitive=False)
 ```

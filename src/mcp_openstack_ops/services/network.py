@@ -9,6 +9,8 @@ import logging
 from ipaddress import ip_address, ip_network
 from typing import Any
 
+from ..paging import Page, list_page
+
 # Configure logging
 logger = logging.getLogger(__name__)
 
@@ -40,7 +42,8 @@ def _label_project_rows(conn: Any, rows: list[dict[str, Any]]) -> list[dict[str,
     return rows
 
 
-def get_network_details(network_name: str = "all", all_projects: bool = False) -> list[dict[str, Any]]:
+def get_network_details(network_name: str = "all", all_projects: bool = False,
+                        page: Page | None = None) -> list[dict[str, Any]]:
     """
     Get detailed information about networks in current project.
 
@@ -48,6 +51,8 @@ def get_network_details(network_name: str = "all", all_projects: bool = False) -
         network_name: Name of specific network or "all" for all networks
         all_projects: With network_name "all", list every network Neutron
             shows this credential (requires ALLOW_CROSS_PROJECT_READ=true)
+        page: With network_name "all", read only this page of networks from
+            Neutron and their subnets (default: every network)
 
     Returns:
         List of network dictionaries with detailed information for current project
@@ -68,23 +73,26 @@ def get_network_details(network_name: str = "all", all_projects: bool = False) -
         networks = []
         
         if network_name.lower() == "all":
-            # One subnet listing grouped by network instead of one per network.
-            subnets_by_network: dict[str, list[Any]] = {}
-            for subnet in conn.network.subnets():
-                subnets_by_network.setdefault(getattr(subnet, 'network_id', None), []).append(subnet)
-            for network in conn.network.networks():
+            # Subnets are read per network of this page; a page bounds the
+            # number of subnet requests.
+            def shown(network: Any) -> bool:
+                # Own networks, and shared and external ones.
+                return bool(all_projects
+                            or getattr(network, 'is_shared', False)
+                            or getattr(network, 'is_router_external', False)
+                            or validate_resource_ownership(network, "Network"))
+
+            # shown() also filters total_count, so it counts what is shown.
+            for network in list_page(page, lambda **kw: conn.network.networks(**kw),
+                                     keep=shown):
                 # Get project ID first
                 network_project = getattr(network, 'project_id', None) or getattr(network, 'tenant_id', None)
-                
-                # Enhanced project validation with utility functions
-                if (all_projects or
-                    getattr(network, 'is_shared', False) or
-                    getattr(network, 'is_router_external', False) or
-                    validate_resource_ownership(network, "Network")):  # Include shared and external networks
+
+                if shown(network):
 
                     # Get subnets for this network with project validation
                     subnets = []
-                    for subnet in subnets_by_network.get(network.id, []):
+                    for subnet in conn.network.subnets(network_id=network.id):
                         # Enhanced validation using utility functions
                         if (getattr(subnet, 'network_id', None) == network.id
                                 and (all_projects
@@ -332,13 +340,15 @@ def set_networks(action: str, network_name: str | None = None, **kwargs) -> dict
         }
 
 
-def get_security_groups(all_projects: bool = False) -> list[dict[str, Any]]:
+def get_security_groups(all_projects: bool = False,
+                        page: Page | None = None) -> list[dict[str, Any]]:
     """
     Get list of security groups with rules for current project.
 
     Args:
         all_projects: List every security group Neutron shows this credential
             (requires ALLOW_CROSS_PROJECT_READ=true)
+        page: Read only this page from Neutron (default: every group)
 
     Returns:
         List of security group dictionaries for current project
@@ -353,7 +363,9 @@ def get_security_groups(all_projects: bool = False) -> list[dict[str, Any]]:
         current_project_id = conn.current_project_id
         security_groups = []
 
-        for sg in conn.network.security_groups():
+        own = {} if all_projects else {'project_id': current_project_id}
+        for sg in list_page(page, lambda **kw: conn.network.security_groups(**own, **kw),
+                            keep=lambda item: all_projects or (getattr(item, 'project_id', None) or getattr(item, 'tenant_id', None)) == current_project_id):
             # Filter by current project
             sg_project_id = getattr(sg, 'project_id', None) or getattr(sg, 'tenant_id', None)
             if all_projects or sg_project_id == current_project_id:
@@ -395,13 +407,15 @@ def get_security_groups(all_projects: bool = False) -> list[dict[str, Any]]:
         raise
 
 
-def get_floating_ips(all_projects: bool = False) -> list[dict[str, Any]]:
+def get_floating_ips(all_projects: bool = False,
+                     page: Page | None = None) -> list[dict[str, Any]]:
     """
     Get list of floating IPs for current project.
 
     Args:
         all_projects: List every floating IP Neutron shows this credential
             (requires ALLOW_CROSS_PROJECT_READ=true)
+        page: Read only this page from Neutron (default: every floating IP)
 
     Returns:
         List of floating IP dictionaries for current project
@@ -416,7 +430,9 @@ def get_floating_ips(all_projects: bool = False) -> list[dict[str, Any]]:
         current_project_id = conn.current_project_id
         floating_ips = []
 
-        for fip in conn.network.ips():
+        own = {} if all_projects else {'project_id': current_project_id}
+        for fip in list_page(page, lambda **kw: conn.network.ips(**own, **kw),
+                             keep=lambda item: all_projects or (getattr(item, 'project_id', None) or getattr(item, 'tenant_id', None)) == current_project_id):
             # Filter by current project
             fip_project_id = getattr(fip, 'project_id', None) or getattr(fip, 'tenant_id', None)
             if all_projects or fip_project_id == current_project_id:
@@ -1098,13 +1114,16 @@ def set_floating_ip_port_forwarding(action: str, **kwargs) -> dict[str, Any]:
         }
 
 
-def get_routers(all_projects: bool = False) -> list[dict[str, Any]]:
+def get_routers(all_projects: bool = False,
+                page: Page | None = None) -> list[dict[str, Any]]:
     """
     Get list of routers with detailed information for current project.
 
     Args:
         all_projects: List every router Neutron shows this credential
             (requires ALLOW_CROSS_PROJECT_READ=true)
+        page: Read only this page of routers from Neutron, and the interface
+            ports of those routers (default: every router)
 
     Returns:
         List of router dictionaries for current project
@@ -1118,34 +1137,29 @@ def get_routers(all_projects: bool = False) -> list[dict[str, Any]]:
         conn = get_openstack_connection()
         current_project_id = conn.current_project_id
         routers = []
-        # Router interfaces come from one port listing grouped by router,
-        # read once for all routers instead of once per router.
-        ports_by_router: dict[str, list[Any]] | None = None
-        ports_error = None
+        own = {} if all_projects else {'project_id': current_project_id}
 
-        for router in conn.network.routers():
+        for router in list_page(page, lambda **kw: conn.network.routers(**own, **kw),
+                                keep=lambda item: all_projects or (getattr(item, 'project_id', None) or getattr(item, 'tenant_id', None)) == current_project_id):
             # Filter by current project
             router_project_id = getattr(router, 'project_id', None) or getattr(router, 'tenant_id', None)
             if all_projects or router_project_id == current_project_id:
-                if ports_by_router is None and ports_error is None:
-                    try:
-                        ports_by_router = {}
-                        for port in conn.network.ports():
-                            if (getattr(port, 'device_owner', None) or '').startswith(
-                                    'network:router_interface'):
-                                ports_by_router.setdefault(
-                                    getattr(port, 'device_id', ''), []).append(port)
-                    except Exception as e:
-                        logger.warning(f"Failed to get router interfaces: {e}")
-                        ports_by_router, ports_error = None, str(e)
+                # Interface ports of this router only (Neutron filters by
+                # device_id), so a page bounds the port requests.
                 interfaces = []
-                interfaces_error = ports_error
-                for port in (ports_by_router or {}).get(router.id, []):
-                    interfaces.append({
-                        'port_id': port.id,
-                        'subnet_id': getattr(port, 'fixed_ips', [{}])[0].get('subnet_id', 'unknown') if getattr(port, 'fixed_ips', []) else 'unknown',
-                        'ip_address': getattr(port, 'fixed_ips', [{}])[0].get('ip_address', 'unknown') if getattr(port, 'fixed_ips', []) else 'unknown'
-                    })
+                interfaces_error = None
+                try:
+                    for port in conn.network.ports(device_id=router.id):
+                        if getattr(port, 'device_id', '') == router.id and \
+                           (getattr(port, 'device_owner', None) or '').startswith('network:router_interface'):
+                            interfaces.append({
+                                'port_id': port.id,
+                                'subnet_id': getattr(port, 'fixed_ips', [{}])[0].get('subnet_id', 'unknown') if getattr(port, 'fixed_ips', []) else 'unknown',
+                                'ip_address': getattr(port, 'fixed_ips', [{}])[0].get('ip_address', 'unknown') if getattr(port, 'fixed_ips', []) else 'unknown'
+                            })
+                except Exception as e:
+                    logger.warning(f"Failed to get router interfaces for {router.id}: {e}")
+                    interfaces_error = str(e)
 
                 router_info = {
                     'id': router.id,
@@ -1202,16 +1216,17 @@ def set_network_ports(action: str, port_name: str | None = None, **kwargs) -> di
             from ..connection import require_cross_project_read
             require_cross_project_read()
 
-        def visible_ports():
+        def visible_ports(**query):
             # Neutron returns every project's ports to an administrator, so
             # narrow to the current project unless all_projects is requested.
             if all_projects:
-                return conn.network.ports()
-            return conn.network.ports(project_id=conn.current_project_id)
+                return conn.network.ports(**query)
+            return conn.network.ports(project_id=conn.current_project_id, **query)
 
         if action.lower() == 'list':
             ports = []
-            for port in visible_ports():
+            # kwargs['page'] reads only that page from Neutron.
+            for port in list_page(kwargs.get('page'), visible_ports):
                 ports.append({
                     'id': port.id,
                     'name': getattr(port, 'name', 'unnamed'),
@@ -1378,27 +1393,56 @@ def set_subnets(action: str, subnet_name: str | None = None, **kwargs) -> dict[s
             from ..connection import require_cross_project_read
             require_cross_project_read()
 
-        def visible_subnets():
+        page = kwargs.get('page')
+
+        def networks_of(listed):
+            # A page looks up only its subnets' networks; a full listing reads
+            # every network once. A network Neutron does not show is absent.
+            if page is None:
+                return {net.id: net for net in conn.network.networks()}
+            from openstack import exceptions as sdk_exceptions
+            found = {}
+            ids = {sub.get('network_id') if isinstance(sub, dict)
+                   else getattr(sub, 'network_id', None) for sub in listed}
+            for network_id in ids - {None}:
+                try:
+                    found[network_id] = conn.network.get_network(network_id)
+                except sdk_exceptions.NotFoundException:
+                    pass
+            return found
+
+        def visible_subnets(paged=None):
             # Neutron returns every project's subnets to an administrator, so
             # keep the current project's and those of shared or external
             # networks (as get_network_details does) unless all_projects.
-            if all_projects:
-                return list(conn.network.subnets())
             project_id = conn.current_project_id
-            networks = {net.id: net for net in conn.network.networks()}
-            visible = []
-            for subnet in conn.network.subnets():
+
+            def readable(subnet, networks):
                 network = networks.get(getattr(subnet, 'network_id', None))
                 owner = (getattr(subnet, 'project_id', None)
                          or getattr(subnet, 'tenant_id', None))
-                if (owner == project_id if network is None else
-                        _can_read_network_subnet(subnet, network, project_id)):
-                    visible.append(subnet)
-            return visible
+                return (owner == project_id if network is None else
+                        _can_read_network_subnet(subnet, network, project_id))
+
+            every_network: dict[str, Any] = {}
+
+            def counted(subnet):
+                # total_count applies the same check with one network listing.
+                if not every_network:
+                    every_network.update({net.id: net for net in conn.network.networks()})
+                return readable(subnet, every_network)
+
+            listed = list_page(paged, lambda **kw: conn.network.subnets(**kw),
+                               keep=None if all_projects else counted)
+            if all_projects:
+                return listed
+            networks = networks_of(listed)
+            return [subnet for subnet in listed if readable(subnet, networks)]
 
         if action.lower() == 'list':
             subnets = []
-            for subnet in visible_subnets():
+            # kwargs['page'] reads only that page of subnets from Neutron.
+            for subnet in visible_subnets(page):
                 subnets.append({
                     'id': subnet.id,
                     'name': getattr(subnet, 'name', 'unnamed'),
@@ -1415,7 +1459,7 @@ def set_subnets(action: str, subnet_name: str | None = None, **kwargs) -> dict[s
                 })
             if all_projects:
                 from ..connection import shared_items_scope
-                networks = {net.id: net for net in conn.network.networks()}
+                networks = networks_of(subnets)
                 for row in subnets:
                     # Subnets of shared or external networks are visible to
                     # every project, so they do not show a cross-project read.
@@ -1816,7 +1860,9 @@ def set_network_agents(
             raise ValueError('agent_id is required')
         conn = get_openstack_connection()
         if action == 'list':
-            agents = [a.to_dict() for a in conn.network.agents()]
+            # kwargs['page'] reads only that page from Neutron.
+            agents = [a.to_dict() for a in list_page(
+                kwargs.get('page'), lambda **kw: conn.network.agents(**kw))]
             return {'success': True, 'agents': agents, 'count': len(agents)}
         agent = conn.network.update_agent(
             agent_id, is_admin_state_up=action == 'enable',

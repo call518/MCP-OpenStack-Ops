@@ -310,14 +310,26 @@ unit-test results behind the Status values below are recorded in
 **List paging:** every read tool that returns a list returns one page. `limit`
 defaults to 50 (to the server's `LIST_MAX_LIMIT` for `get_instance` and
 `get_instance_details` with `all_instances=true`) and is capped by
-`LIST_MAX_LIMIT` (default 100); `offset` reads further pages. Each page reports
-`count`, `total_count`, `limit`, `offset`, `has_next` and `next_offset`;
-`get_compute_agents` and `get_availability_zones` report them per list under
-`pagination`, and `get_gnocchi_resources` pages with `next_marker`. Before
-2026-12-04 most list tools returned every item, and `include_all` on
-`get_instance_details` and `get_load_balancer_list` (now removed) lifted the cap.
-Paging is **⚠️ Live unverified**: unit-tested only, with simulated listings of
-1,200 resources.
+`LIST_MAX_LIMIT` (default 100); pass the page's `next_marker` as `marker` to read
+the next one. Each page reports `count`, `limit`, `has_next` and `next_marker`,
+and `total_count` only with `include_total_count=true`, which lists the whole
+collection; `get_compute_agents` and `get_availability_zones` report them per
+list under `pagination`. 42 tools ask the API for that page only (`limit + 1`
+items after the marker): 37 whose list comes from one openstacksdk list call, and
+`get_alarms`, `get_secrets`, `get_secret_containers`, `get_secret_orders` and
+`get_gnocchi_resources` through their API's own paging; when the server ignores
+the marker or the paged request fails (an HTTP error, or the SDK stopping an
+endless loop because the server ignores `limit`), that call lists everything and
+pages it in the server. The other 15 list tools (substring search, sorted or
+merged listings, hypervisor totals, REST calls or SDK calls without paging)
+always list everything and page in the server. `total_count` counts only the
+items the tool shows. A page can hold fewer items than `limit` when the tool filters the API
+page. Before 2026-12-04 most list tools returned every item; `offset` and
+`include_all` are removed. 2026-12-04 UTC live check (Kolla 2026.2 lab,
+`LIST_MAX_LIMIT=1`): every list tool walked its pages with `next_marker` and
+returned exactly `total_count` items, without repeats, except
+`get_secret_stores`, which needs Barbican multiple secret stores; see
+[docs/validation.md](docs/validation.md).
 
 **Detailed Mapping by Category**
 
@@ -642,16 +654,16 @@ API, never the SDK's payload-downloading `get_secret`/`find_secret`. See the
 
 | OpenStack CLI Command | MCP Tool | Status | Notes |
 |---------------------|---------|------|------|
-| `openstack secret list` | `get_secrets` | ✅ | Metadata of current-project secrets; `secret_type` filter; `limit`/`offset` paging capped by `LIST_MAX_LIMIT` (previously `limit` 1-1000 with `truncated` and no way to read further; 2026-12-04, unit-tested only). 2026-11-23 UTC targeted check (Barbican, single secret store): listed; the `symmetric` filter returned one secret, and `limit=1` returned one with `truncated: true` (now reported as `has_next`) |
+| `openstack secret list` | `get_secrets` | ✅ | Metadata of current-project secrets; `secret_type` filter; `limit`/`marker` paging capped by `LIST_MAX_LIMIT` (previously `limit` 1-1000 with `truncated` and no way to read further; 2026-12-04, unit-tested only). 2026-11-23 UTC targeted check (Barbican, single secret store): listed; the `symmetric` filter returned one secret, and `limit=1` returned one with `truncated: true` (now reported as `has_next`) |
 | `openstack secret get` | `get_secrets` (`name`) | ✅ | By name, ID or href; metadata and consumers only. 2026-11-23 UTC targeted check (Barbican, single secret store): shown by name |
 | `openstack secret get --payload` / `--decrypt` | N/A | ❌ Not implemented | Intentionally excluded: payloads would reach the LLM |
 | `openstack secret store` (user payload) | N/A | ❌ Not implemented | Intentionally excluded: payloads would reach the LLM. Register user certificates outside MCP |
 | `openssl req -x509` + `openstack secret store` | `set_secret` (action="create_self_signed_tls") | ✅ | Key and certificate generated in the MCP server and stored as an unencrypted PKCS#12 `opaque` secret; returns the href, public certificate and fingerprint, never the key. 2026-11-15 targeted check: created a secret with IP SANs; the result held the href, public certificate, fingerprint and expiry, and no key or payload. |
 | `openstack secret delete` | `set_secret` (action="delete") | ✅ | By name, ID or href. 2026-11-23 UTC targeted check (Barbican, single secret store): deleted by name and by ID; an ambiguous name was refused |
-| `openstack secret container list` / `show` | `get_secret_containers` | ✅ | List, or one container by name, ID or href; `limit`/`offset` paging (previously `limit` 1-1000 without `offset`; 2026-12-04, unit-tested only). 2026-11-23 UTC targeted check (Barbican, single secret store): listed and shown |
+| `openstack secret container list` / `show` | `get_secret_containers` | ✅ | List, or one container by name, ID or href; `limit`/`marker` paging (previously `limit` 1-1000 without a next page; 2026-12-04, unit-tested only). 2026-11-23 UTC targeted check (Barbican, single secret store): listed and shown |
 | `openstack secret container create` | `set_secret_container` (action="create") | ✅ | `generic`, `certificate` or `rsa` from existing secrets given by name, ID or href. 2026-11-23 UTC targeted check (Barbican): `generic`, `certificate` and `rsa` containers were created from secrets by name and ID and read back |
 | `openstack secret container delete` | `set_secret_container` (action="delete") | ✅ | The secrets are kept. 2026-11-23 UTC targeted check (Barbican, single secret store): deleted, and the secrets stayed |
-| `openstack secret order list` / `get` | `get_secret_orders` | ✅ | Raw order data, including `container_ref` of asymmetric orders; `limit`/`offset` paging (previously `limit` 1-1000 without `offset`; 2026-12-04, unit-tested only). 2026-11-23 UTC targeted check (Barbican, single secret store): both orders listed and shown as ACTIVE with `secret_ref` or `container_ref` |
+| `openstack secret order list` / `get` | `get_secret_orders` | ✅ | Raw order data, including `container_ref` of asymmetric orders; `limit`/`marker` paging (previously `limit` 1-1000 without a next page; 2026-12-04, unit-tested only). 2026-11-23 UTC targeted check (Barbican, single secret store): both orders listed and shown as ACTIVE with `secret_ref` or `container_ref` |
 | `openstack secret order create` | `set_secret_order` (action="create") | ✅ | `key` (default aes 256 cbc) or `asymmetric` (default rsa 2048); Barbican generates the key; asynchronous. 2026-11-23 UTC targeted check (Barbican, single secret store): a `key` and an `asymmetric` order reached ACTIVE |
 | `openstack secret order delete` | `set_secret_order` (action="delete") | ✅ | Deletes the order record; the generated secret or container stays. 2026-11-23 UTC targeted check (Barbican, single secret store): both orders deleted |
 | `openstack acl get` | `get_secret_acl` | ✅ | Secret or container. 2026-11-23 UTC targeted check (Barbican, single secret store): read for a secret and a container |
@@ -676,8 +688,8 @@ not available in this cloud" (checked live on OpenStack 2026.1).
 | Resource monitoring | `get_resource_monitoring` | ✅ | Allocations are separate from capacity; no live utilization. Capacity that Nova omits from hypervisor details (compute microversion 2.88 and later) is `null` with the reason in `capacity_error` (since 2026-11-23; previously `null` without a reason). 2026-11-23 UTC targeted check: as administrator, allocations and quota were returned with capacity `null` and that reason; as `reader`, capacity was `null` with the 403 policy error, the identity section failed with 403 (`partial: true`), and allocations and quota were still returned |
 | Service status | `get_service_status` | ✅ | Lists Nova and Cinder services, Neutron agents and Heat engines (Heat's service API) with their heartbeats, and probes the Glance and Heat APIs and, when the catalog has them, the Octavia, Barbican, Aodh and Gnocchi APIs. Probe rows carry `check: api_probe`, null host and `updated_at`, and `checked_at` in UTC; `summary.running_services` counts service records only and `summary.api_probes` the probes (since 2026-11-23; previously Glance and Heat rows had host "unknown" and the server's local time, heat-engine and the other services were missing, and a failed connection returned fixed `nova-compute` and `neutron-server` rows). 2026-11-23 UTC targeted check: as administrator all records and six probes were returned, and a probe reported the error while the Glance API container was stopped; as `reader`, Nova, Cinder and Heat engine sections returned 403 rows, the Barbican probe 403, and Neutron returned no agents without an error (an empty list, not a denial) |
 | Cluster overview | `get_service_status` + `get_resource_monitoring` | ✅ | See the Service status and Resource monitoring rows; partial data, such as a reader's, is not proof of global health. 2026-11-23 UTC targeted check ran both as administrator and as `reader` |
-| `gnocchi resource list/search/show/history` | `get_gnocchi_resources` | ✅ | Current-project resources; list, attribute filter, show with metrics map, and history passed live. `limit` is capped by `LIST_MAX_LIMIT` (previously 1-1000) and a listing reports `has_next` with `next_marker` (2026-12-04, unit-tested only) |
-| `gnocchi metric list/show` | `get_gnocchi_metrics` | ✅ | List, per-resource details, show by resource + name, and show by metric UUID passed live. The project listing reads every resource page and returns metrics with `limit`/`offset` paging (previously only the first 1,000 resources were read; 2026-12-04, unit-tested only) |
+| `gnocchi resource list/search/show/history` | `get_gnocchi_resources` | ✅ | Current-project resources; list, attribute filter, show with metrics map, and history passed live. `limit` is capped by `LIST_MAX_LIMIT` (previously 1-1000); a listing reads one page sorted by ID, because Gnocchi's unsorted marker paging repeated and skipped resources. 2026-12-04 UTC live check: 130 resources walked one per page without repeats |
+| `gnocchi metric list/show` | `get_gnocchi_metrics` | ✅ | List, per-resource details, show by resource + name, and show by metric UUID passed live. The project listing reads every resource page and returns metrics with `limit`/`marker` paging (previously only the first 1,000 resources were read). 2026-12-04 UTC live check: 435 metrics walked one per page |
 | `gnocchi measures show` | `get_gnocchi_measures` | ✅ | By resource + name and by metric UUID passed live, including start, granularity, resample, refresh, latest-N limit, and `rate:mean` for `cpu`; `memory.usage`, disk, and network measures were read. Unsupported aggregation and missing metric returned failures |
 | `gnocchi aggregates` | `get_gnocchi_aggregates` | ✅ | Current-project search is always applied. Passed live: project-wide `cpu` `rate:mean` mean, `top`, `groupby="flavor_name"`, and the `memory.usage`/`memory` ratio expression. Ranking across several resources is unit-tested only because the test project had one instance. A metric UUID owned outside the project returned 404 in expression mode. Mixed modes and missing metrics returned failures with hints. Unfilled gaps are returned as null |
 | `gnocchi archive-policy/archive-policy-rule/resource-type list`, `gnocchi capabilities list`, `gnocchi status` | `get_gnocchi_service_info` | ✅ | All five sections returned live with the admin test account; a denied section is reported per section |

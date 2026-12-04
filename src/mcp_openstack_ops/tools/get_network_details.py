@@ -13,11 +13,12 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
+from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
 @mcp.tool()
-async def get_network_details(network_name: str = "all", all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
+async def get_network_details(network_name: str = "all", all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
+                              include_total_count: bool = False) -> str:
     """
     Provides detailed information for OpenStack networks and their subnets.
     
@@ -37,13 +38,15 @@ async def get_network_details(network_name: str = "all", all_projects: bool = Fa
             ALLOW_CROSS_PROJECT_READ=true on the server. Neutron returns only
             what the credential may see, so check scope.warning.
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
 
     Returns:
         Network detailed information in JSON format with networks and their subnets.
         Each network includes qos_policy_id (null when no QoS policy is attached).
     """
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     if all_projects and network_name.lower() != "all":
         raise ToolError("get_network_details: all_projects=true lists every "
                         "network; omit network_name")
@@ -52,7 +55,8 @@ async def get_network_details(network_name: str = "all", all_projects: bool = Fa
         # The default call keeps its original arguments.
         cross_project = {'all_projects': True} if all_projects else {}
         details = await to_thread.run_sync(
-            partial(_get_network_details, network_name, **cross_project))
+            partial(_get_network_details, network_name, **cross_project,
+                    page=page))
         if network_name.lower() != "all" and not details:
             # A specific lookup that matched nothing is an error, not an
             # empty inventory.
@@ -68,7 +72,7 @@ async def get_network_details(network_name: str = "all", all_projects: bool = Fa
             result["scope"] = await to_thread.run_sync(
                 partial(shared_items_scope, details))
 
-        paginate_key(result, 'network_details', limit, offset, drop=())
+        paginate_key(result, 'network_details', page, drop=())
         return json.dumps(result, indent=2, ensure_ascii=False)
 
     except CrossProjectReadError as error:

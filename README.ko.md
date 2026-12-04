@@ -309,14 +309,24 @@ VS Code 확장으로 쓰는 Claude Code는 둘 다 지원하며, 다중 사용�
 **목록 페이지 처리:** 목록을 반환하는 모든 조회 도구는 한 페이지를 반환합니다.
 `limit`의 기본값은 50이고(`all_instances=true`인 `get_instance`와
 `get_instance_details`는 서버의 `LIST_MAX_LIMIT`), 최대값은 `LIST_MAX_LIMIT`(기본값
-100)입니다. 다음 페이지는 `offset`으로 읽습니다. 각 페이지는 `count`,
-`total_count`, `limit`, `offset`, `has_next`, `next_offset`을 보고합니다.
+100)입니다. 다음 페이지는 그 페이지의 `next_marker`를 `marker`로 넘겨 읽습니다. 각
+페이지는 `count`, `limit`, `has_next`, `next_marker`를 보고하고, `total_count`는
+컬렉션 전체를 나열하는 `include_total_count=true`일 때만 보고합니다.
 `get_compute_agents`와 `get_availability_zones`는 목록별로 `pagination` 아래에
-보고하고, `get_gnocchi_resources`는 `next_marker`로 페이지를 넘깁니다.
-2026-12-04 이전에는 대부분의 목록 도구가 모든 항목을 반환했고,
-`get_instance_details`와 `get_load_balancer_list`의 `include_all`(현재 제거됨)이
-한도를 해제했습니다. 페이지 처리는 **⚠️ Live unverified**입니다. 리소스 1,200개를
-흉내 낸 목록으로 단위 테스트만 거쳤습니다.
+보고합니다. 도구 42개는 API에 그 페이지만(marker 다음 `limit + 1`개) 요청합니다.
+목록이 openstacksdk 목록 호출 하나에서 나오는 37개와, 각 API 자체의 페이지 처리를 쓰는
+`get_alarms`, `get_secrets`, `get_secret_containers`, `get_secret_orders`,
+`get_gnocchi_resources`입니다. 서버가 marker를 무시하거나 페이지 요청이 실패하면(HTTP
+오류, 또는 서버가 `limit`을 무시해 SDK가 무한 반복을 멈춘 경우) 그 호출은 전체를 나열해
+서버 안에서 페이지를 나눕니다. 나머지 목록 도구 15개(부분 일치 검색, 정렬하거나 합친
+목록, 하이퍼바이저 합계, 페이지 처리가 없는 REST 호출이나 SDK 호출)는 항상 전체를 나열해
+서버 안에서 페이지를 나눕니다. `total_count`는 도구가 보여 주는 항목만 셉니다. 도구가 API 페이지를 걸러 내면 한 페이지가 `limit`보다 적을 수
+있습니다. 2026-12-04 이전에는 대부분의 목록 도구가 모든 항목을 반환했습니다. `offset`과
+`include_all`은 제거되었습니다. 2026-12-04 UTC live check(Kolla 2026.2 랩,
+`LIST_MAX_LIMIT=1`): Barbican 다중 secret store가 필요한 `get_secret_stores`를 빼고
+모든 목록 도구가 `next_marker`로 페이지를 끝까지 넘겼고, 반복 없이 정확히
+`total_count`개를 반환했습니다. [docs/validation.ko.md](docs/validation.ko.md)를
+참고하세요.
 
 **분류별 상세 매핑**
 
@@ -640,16 +650,16 @@ payload를 받거나 반환하지 않습니다. 사용자 인증서와 키는 MC
 
 | OpenStack CLI 명령 | MCP 도구 | Status | 비고 |
 |---------------------|---------|------|------|
-| `openstack secret list` | `get_secrets` | ✅ | 현재 프로젝트 시크릿의 메타데이터. `secret_type` 필터. `LIST_MAX_LIMIT`을 상한으로 하는 `limit`/`offset` 페이지 처리(이전에는 `limit` 1-1000과 `truncated`만 있어 다음 항목을 읽을 수 없었음. 2026-12-04, 단위 테스트만 거침). 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 나열됨. `symmetric` 필터는 시크릿 1개를 반환했고 `limit=1`은 1개와 `truncated: true`를 반환함(현재는 `has_next`로 보고) |
+| `openstack secret list` | `get_secrets` | ✅ | 현재 프로젝트 시크릿의 메타데이터. `secret_type` 필터. `LIST_MAX_LIMIT`을 상한으로 하는 `limit`/`marker` 페이지 처리(이전에는 `limit` 1-1000과 `truncated`만 있어 다음 항목을 읽을 수 없었음. 2026-12-04, 단위 테스트만 거침). 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 나열됨. `symmetric` 필터는 시크릿 1개를 반환했고 `limit=1`은 1개와 `truncated: true`를 반환함(현재는 `has_next`로 보고) |
 | `openstack secret get` | `get_secrets` (`name`) | ✅ | 이름, ID, href로 지정. 메타데이터와 consumer만 반환. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 이름으로 조회됨 |
 | `openstack secret get --payload` / `--decrypt` | N/A | ❌ Not implemented | 의도적으로 제외: payload가 LLM에 전달되기 때문 |
 | `openstack secret store` (user payload) | N/A | ❌ Not implemented | 의도적으로 제외: payload가 LLM에 전달되기 때문. 사용자 인증서는 MCP 밖에서 등록 |
 | `openssl req -x509` + `openstack secret store` | `set_secret` (action="create_self_signed_tls") | ✅ | MCP 서버 안에서 키와 인증서를 생성해 암호 없는 PKCS#12 `opaque` 시크릿으로 저장. href, 공개 인증서, fingerprint만 반환하고 키는 반환하지 않음. 2026-11-15 targeted check: IP SAN을 가진 시크릿을 생성했고, 결과에는 href, 공개 인증서, fingerprint, 만료 시각만 있고 키나 payload는 없었음. |
 | `openstack secret delete` | `set_secret` (action="delete") | ✅ | 이름, ID, href로 지정. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 이름과 ID로 삭제됨. 모호한 이름은 거부됨 |
-| `openstack secret container list` / `show` | `get_secret_containers` | ✅ | 목록, 또는 이름, ID, href로 컨테이너 하나 조회. `limit`/`offset` 페이지 처리(이전에는 `offset` 없이 `limit` 1-1000. 2026-12-04, 단위 테스트만 거침). 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 나열 및 조회됨 |
+| `openstack secret container list` / `show` | `get_secret_containers` | ✅ | 목록, 또는 이름, ID, href로 컨테이너 하나 조회. `limit`/`marker` 페이지 처리(이전에는 다음 페이지 없이 `limit` 1-1000. 2026-12-04, 단위 테스트만 거침). 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 나열 및 조회됨 |
 | `openstack secret container create` | `set_secret_container` (action="create") | ✅ | 이름, ID, href로 지정한 기존 시크릿으로 `generic`, `certificate`, `rsa` 생성. 2026-11-23 UTC targeted check(Barbican): 이름과 ID로 지정한 시크릿으로 `generic`, `certificate`, `rsa` 컨테이너를 만들고 다시 읽어 확인 |
 | `openstack secret container delete` | `set_secret_container` (action="delete") | ✅ | 시크릿은 유지됨. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 삭제되었고 시크릿은 남음 |
-| `openstack secret order list` / `get` | `get_secret_orders` | ✅ | 비대칭 주문의 `container_ref`를 포함한 주문 원본 데이터. `limit`/`offset` 페이지 처리(이전에는 `offset` 없이 `limit` 1-1000. 2026-12-04, 단위 테스트만 거침). 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 두 주문이 `secret_ref` 또는 `container_ref`와 함께 ACTIVE로 나열 및 조회됨 |
+| `openstack secret order list` / `get` | `get_secret_orders` | ✅ | 비대칭 주문의 `container_ref`를 포함한 주문 원본 데이터. `limit`/`marker` 페이지 처리(이전에는 다음 페이지 없이 `limit` 1-1000. 2026-12-04, 단위 테스트만 거침). 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 두 주문이 `secret_ref` 또는 `container_ref`와 함께 ACTIVE로 나열 및 조회됨 |
 | `openstack secret order create` | `set_secret_order` (action="create") | ✅ | `key`(기본 aes 256 cbc) 또는 `asymmetric`(기본 rsa 2048). Barbican이 키 생성. 비동기. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): `key`와 `asymmetric` 주문이 ACTIVE가 됨 |
 | `openstack secret order delete` | `set_secret_order` (action="delete") | ✅ | 주문 기록을 삭제하며 생성된 시크릿이나 컨테이너는 남음. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 두 주문 모두 삭제됨 |
 | `openstack acl get` | `get_secret_acl` | ✅ | 시크릿 또는 컨테이너. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 시크릿과 컨테이너에서 조회됨 |
@@ -673,8 +683,8 @@ payload를 받거나 반환하지 않습니다. 사용자 인증서와 키는 MC
 | Resource monitoring | `get_resource_monitoring` | ✅ | 할당과 용량은 별도이며 실시간 사용률은 없음. Nova가 hypervisor 상세에서 빼는 용량(compute microversion 2.88부터)은 `null`이며 이유가 `capacity_error`에 담김(2026-11-23부터. 이전에는 이유 없는 `null`). 2026-11-23 UTC targeted check: 관리자로는 할당과 quota가 반환되었고 용량은 그 이유와 함께 `null`. `reader`로는 용량이 403 정책 오류와 함께 `null`이었고, identity 섹션이 403으로 실패했으며(`partial: true`), 할당과 quota는 반환됨 |
 | Service status | `get_service_status` | ✅ | Nova와 Cinder 서비스, Neutron agent, Heat engine(Heat 서비스 API)을 heartbeat와 함께 나열하고, Glance와 Heat API, 그리고 카탈로그에 있으면 Octavia, Barbican, Aodh, Gnocchi API를 probe함. probe 행에는 `check: api_probe`가 있고 host와 `updated_at`은 null, `checked_at`은 UTC. `summary.running_services`는 서비스 레코드만, `summary.api_probes`는 probe를 셈(2026-11-23부터. 이전에는 Glance와 Heat 행이 host "unknown"과 서버의 로컬 시각을 가졌고, heat-engine과 다른 서비스는 빠졌으며, 연결 실패 시 고정된 `nova-compute`와 `neutron-server` 행을 반환함). 2026-11-23 UTC targeted check: 관리자로는 모든 레코드와 probe 6개가 반환되었고, Glance API 컨테이너를 멈춘 동안에는 probe가 오류를 보고함. `reader`로는 Nova, Cinder, Heat engine 섹션이 403 행을, Barbican probe가 403을 반환했고, Neutron은 오류 없이 agent를 반환하지 않음(거부가 아니라 빈 목록) |
 | Cluster overview | `get_service_status` + `get_resource_monitoring` | ✅ | Service status와 Resource monitoring 행 참고. reader의 결과처럼 일부만 있는 데이터는 전체 상태를 증명하지 못함. 2026-11-23 UTC targeted check에서 관리자와 `reader`로 둘 다 실행 |
-| `gnocchi resource list/search/show/history` | `get_gnocchi_resources` | ✅ | 현재 프로젝트 리소스. list, 속성 필터, metric 맵을 포함한 show, history가 live로 통과. `limit`의 상한은 `LIST_MAX_LIMIT`(이전에는 1-1000)이고, 목록은 `has_next`와 `next_marker`를 보고함(2026-12-04, 단위 테스트만 거침) |
-| `gnocchi metric list/show` | `get_gnocchi_metrics` | ✅ | list, 리소스별 상세, 리소스 + 이름으로 show, metric UUID로 show가 live로 통과. 프로젝트 목록은 모든 리소스 페이지를 읽고 metric을 `limit`/`offset`으로 나눠 반환함(이전에는 처음 1,000개 리소스만 읽음. 2026-12-04, 단위 테스트만 거침) |
+| `gnocchi resource list/search/show/history` | `get_gnocchi_resources` | ✅ | 현재 프로젝트 리소스. list, 속성 필터, metric 맵을 포함한 show, history가 live로 통과. `limit`의 상한은 `LIST_MAX_LIMIT`(이전에는 1-1000). 정렬하지 않은 Gnocchi marker 페이지 처리가 리소스를 반복하고 빠뜨렸으므로 목록은 ID 순으로 한 페이지를 읽음. 2026-12-04 UTC live check: 리소스 130개를 한 페이지에 하나씩 반복 없이 순회함 |
+| `gnocchi metric list/show` | `get_gnocchi_metrics` | ✅ | list, 리소스별 상세, 리소스 + 이름으로 show, metric UUID로 show가 live로 통과. 프로젝트 목록은 모든 리소스 페이지를 읽고 metric을 `limit`/`marker`로 나눠 반환함(이전에는 처음 1,000개 리소스만 읽음). 2026-12-04 UTC live check: metric 435개를 한 페이지에 하나씩 순회함 |
 | `gnocchi measures show` | `get_gnocchi_measures` | ✅ | 리소스 + 이름, metric UUID 방식 모두 live로 통과. start, granularity, resample, refresh, 최근 N개 제한, `cpu`의 `rate:mean` 포함. `memory.usage`, 디스크, 네트워크 측정값을 읽음. 지원하지 않는 aggregation과 없는 metric은 실패를 반환 |
 | `gnocchi aggregates` | `get_gnocchi_aggregates` | ✅ | 현재 프로젝트 검색이 항상 적용됨. live 통과: 프로젝트 전체 `cpu` `rate:mean` 평균, `top`, `groupby="flavor_name"`, `memory.usage`/`memory` 비율 표현식. 테스트 프로젝트에 인스턴스가 하나뿐이어서 여러 리소스 간 순위는 단위 테스트만 함. 프로젝트 밖 소유의 metric UUID는 expression 모드에서 404를 반환. 모드를 섞거나 metric이 없으면 힌트와 함께 실패를 반환. 채워지지 않은 구간은 null로 반환 |
 | `gnocchi archive-policy/archive-policy-rule/resource-type list`, `gnocchi capabilities list`, `gnocchi status` | `get_gnocchi_service_info` | ✅ | 관리자 테스트 계정으로 다섯 섹션 모두 live로 반환됨. 거부된 섹션은 섹션별로 보고 |

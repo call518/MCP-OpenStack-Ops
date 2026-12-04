@@ -8,7 +8,7 @@ server events, and other compute-related components.
 import logging
 from typing import Any
 
-from ..paging import page_bounds, page_fields
+from ..paging import Page, list_page
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -120,9 +120,7 @@ def _server_boot_source(server: Any) -> str:
 
 def get_instance_details(
     instance_names: list[str] | None = None,
-    limit: int = 50,
-    offset: int = 0,
-    include_all: bool = False,
+    page: Page | None = None,
     *,
     enrich_images: bool = True,
     status_filter: str | None = None,
@@ -132,18 +130,18 @@ def get_instance_details(
     Get detailed information about OpenStack instances with pagination support.
     
     Args:
-        instance_names: List of instance names to filter (optional)
-        limit: Maximum number of instances to return (default: 50; capped by
-            the LIST_MAX_LIMIT setting)
-        offset: Number of instances to skip for pagination (default: 0)
-        include_all: Return every match as one page, ignoring limit. For
-            internal callers that need the whole set (search, filter-based
-            set_instance, lookups by name); tools page with limit/offset.
+        instance_names: List of instance names or IDs to filter (optional)
+        page: The page to return. Without names, Nova returns only this page
+            (limit + 1 servers after page.marker); with names, the matches
+            are paged in memory. None returns every match, for internal
+            callers that need the whole set (search, filter-based
+            set_instance, lookups by name).
         all_projects: List instances of every project the credential's
             OpenStack policy allows (requires ALLOW_CROSS_PROJECT_READ=true)
     
     Returns:
-        Dictionary containing instances and metadata
+        Dictionary with instances and, for a page, the standard page fields.
+        With all_projects, scope covers the servers read for this call.
     """
     try:
         # Import here to avoid circular imports
@@ -160,16 +158,26 @@ def get_instance_details(
             require_cross_project_read()
         conn = get_openstack_connection()
         
-        limit, offset = page_bounds(limit, offset)
-        
         instances = []
-        
+
         # Get all servers with project filtering enabled
         filters = {"status": status_filter.upper()} if status_filter else {}
+
+        def list_servers(**query: Any) -> Any:
+            return conn.compute.servers(
+                details=True, all_projects=all_projects, **filters, **query)
+
+        def shown(server: Any) -> bool:
+            # The ownership and status checks below, for total_count.
+            return ((all_projects or validate_resource_ownership(server, "Instance"))
+                    and (not status_filter or str(getattr(server, "status", "")).upper()
+                         == status_filter.upper()))
+
         try:
-            all_servers = list(conn.compute.servers(
-                details=True, all_projects=all_projects, **filters
-            ))
+            if page is not None and not instance_names:
+                all_servers = page.fetch(list_servers, keep=shown)
+            else:
+                all_servers = list(list_servers())
         except Exception as e:
             if all_projects:
                 raise_if_cross_project_denied(e)
@@ -206,14 +214,10 @@ def get_instance_details(
                     filtered_servers.append(server)
             all_servers = filtered_servers
         
-        # Handle pagination
-        total_count = len(all_servers)
-        
-        if include_all:
-            paginated_servers = all_servers
-        else:
-            paginated_servers = all_servers[offset:offset + limit]
-        
+        if page is not None and instance_names:
+            all_servers = page.slice(all_servers)
+        paginated_servers = all_servers
+
         flavor_cache: dict[str, Any] = {}
         image_names: dict[str, str | None] = {}
         for server in paginated_servers:
@@ -314,11 +318,10 @@ def get_instance_details(
                     'error': f'Failed to get details: {e!s}'
                 })
         
-        # include_all (internal callers only) returns every match as one page.
         result = {
             'instances': instances,
-            **(page_fields(total_count, max(total_count, 1), 0) if include_all
-               else page_fields(total_count, limit, offset)),
+            **(page.fields(len(instances)) if page is not None
+               else {'count': len(instances)}),
         }
         
         if instance_names:
@@ -357,7 +360,7 @@ def get_instance_by_name(instance_name: str) -> dict[str, Any] | None:
         Instance details or None if not found
     """
     try:
-        result = get_instance_details([instance_name], limit=1)
+        result = get_instance_details([instance_name])
         instances = result.get('instances', [])
         return instances[0] if instances else None
     except Exception as e:
@@ -376,7 +379,7 @@ def get_instance_by_id(instance_id: str) -> dict[str, Any] | None:
         Instance details or None if not found
     """
     try:
-        result = get_instance_details([instance_id], limit=1)
+        result = get_instance_details([instance_id])
         instances = result.get('instances', [])
         return instances[0] if instances else None
     except Exception as e:
@@ -396,10 +399,11 @@ def search_instances(
     search_fields: list[str] | None = None,
     limit: int = 50,
     include_inactive: bool = False,
-    offset: int = 0,
+    marker: str | None = None,
     case_sensitive: bool = False,
     *,
     with_pagination: bool = False,
+    include_total_count: bool = False,
     all_projects: bool = False,
 ) -> list[dict[str, Any]] | dict[str, Any]:
     """
@@ -410,18 +414,20 @@ def search_instances(
         search_fields: Fields to search in (default: name, id)
         limit: Maximum results to return
         include_inactive: Include non-active instances
-        offset: Number of matches to skip
+        marker: next_marker of the previous page (a position in the matches)
         case_sensitive: Match the original case when True
         with_pagination: Return a dict with the standard page fields
-            (count, total_count, limit, offset, has_next, next_offset)
+        include_total_count: Add total_count, the number of all matches
         all_projects: Search instances of every project the credential's
             OpenStack policy allows (requires ALLOW_CROSS_PROJECT_READ=true)
 
     Returns:
-        One page of matching instances, optionally with its page fields
+        One page of matching instances, optionally with its page fields.
+        Matching needs every instance, so the listing is paged in memory.
     """
     # Read before the try block: its handler hides the cause of any error.
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
+    page.slice([])  # validates the marker
     try:
         # Import here to avoid circular imports
         from ..connection import get_openstack_connection, require_cross_project_read
@@ -442,7 +448,6 @@ def search_instances(
         needs_images = bool(search_term and 'image_name' in search_fields)
         matching_instances = []
         all_instances_result = get_instance_details(
-            include_all=True,
             enrich_images=needs_images,
             status_filter=None if include_inactive else 'ACTIVE',
             all_projects=all_projects,
@@ -491,14 +496,11 @@ def search_instances(
             if match_found:
                 matching_instances.append(instance)
 
-        # Every match is counted so total_count is exact; details are read
-        # for one page only.
-        total_matches = len(matching_instances)
-        matching_instances = matching_instances[offset:offset + limit]
+        # Details are read for one page of the matches only.
+        matching_instances = page.slice(matching_instances)
         if matching_instances and not needs_images:
             details = get_instance_details(
                 instance_names=[row['id'] for row in matching_instances],
-                include_all=True,
                 all_projects=all_projects,
             )
             _raise_cross_project_failure(details)
@@ -513,7 +515,7 @@ def search_instances(
                     'search_in': ','.join(search_fields),
                     'case_sensitive': case_sensitive,
                 },
-                **page_fields(total_matches, limit, offset),
+                **page.fields(len(matching_instances)),
             }
             if all_projects:
                 page['scope'] = all_instances_result.get('scope')
@@ -552,7 +554,7 @@ def find_server_by_name_or_id(name_or_id: str) -> Any | None:
 
 
 def get_instances_by_status(
-    status: str, *, limit: int = 50, offset: int = 0, enrich_images: bool = True,
+    status: str, *, page: Page | None = None, enrich_images: bool = True,
     all_projects: bool = False,
 ) -> dict[str, Any]:
     """
@@ -560,8 +562,8 @@ def get_instances_by_status(
 
     Args:
         status: Status to filter by (ACTIVE, SHUTOFF, ERROR, etc.)
-        limit: Most instances to return (capped by LIST_MAX_LIMIT)
-        offset: Instances to skip
+        page: The page to return (default: the first 50); Nova returns only
+            this page
         all_projects: Include instances of every project the credential's
             OpenStack policy allows (requires ALLOW_CROSS_PROJECT_READ=true)
 
@@ -579,11 +581,11 @@ def get_instances_by_status(
             f'Invalid instance status "{status}". Valid statuses: '
             + ', '.join(sorted(NOVA_SERVER_STATUSES))
         )
-    limit, offset = page_bounds(limit, offset)
+    page = page or Page()
     status = status.strip()
     try:
         result = get_instance_details(
-            limit=limit, offset=offset, enrich_images=enrich_images,
+            page=page, enrich_images=enrich_images,
             status_filter=status, all_projects=all_projects,
         )
         _raise_cross_project_failure(result)
@@ -637,7 +639,7 @@ def set_instance(instance_name: str, action: str, **kwargs) -> dict[str, Any]:
         conn = get_openstack_connection()
         
         if action.lower() == 'list':
-            result = get_instance_details(limit=kwargs.get('limit', 50))
+            result = get_instance_details(page=Page(kwargs.get('limit', 50)))
             return {
                 'success': True,
                 'instances': result.get('instances', []),
@@ -1359,7 +1361,8 @@ def _server_group_policies(group) -> list[str]:
     return [policy] if policy else []
 
 
-def get_server_groups(all_projects: bool = False) -> list[dict[str, Any]]:
+def get_server_groups(all_projects: bool = False,
+                      page: Page | None = None) -> list[dict[str, Any]]:
     """
     Get list of server groups.
 
@@ -1367,6 +1370,7 @@ def get_server_groups(all_projects: bool = False) -> list[dict[str, Any]]:
         all_projects: Include every project the credential's Nova policy
             allows (requires ALLOW_CROSS_PROJECT_READ=true); rows then carry
             project_id and project_name.
+        page: Read only this page from Nova (default: every group)
 
     Returns:
         List of server group dictionaries
@@ -1388,12 +1392,13 @@ def get_server_groups(all_projects: bool = False) -> list[dict[str, Any]]:
         try:
             if all_projects:
                 try:
-                    listed = list(conn.compute.server_groups(all_projects=True))
+                    listed = list_page(page, lambda **kw: conn.compute.server_groups(
+                        all_projects=True, **kw))
                 except Exception as e:
                     raise_if_cross_project_denied(e)
                     raise
             else:
-                listed = conn.compute.server_groups()
+                listed = list_page(page, lambda **kw: conn.compute.server_groups(**kw))
             for group in listed:
                 members = getattr(group, 'member_ids', []) or []
                 
@@ -2342,6 +2347,8 @@ def set_server_migration(instance_name: str, action: str, **kwargs) -> dict[str,
             try:
                 if instance_name:
                     # Get migrations for specific server
+                    # Proxy.server_migrations() takes no query parameters, so
+                    # the tool pages this listing in memory.
                     for migration in conn.compute.server_migrations(server.id):
                         migrations.append({
                             'id': getattr(migration, 'id', 'unknown'),

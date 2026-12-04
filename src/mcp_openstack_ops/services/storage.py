@@ -12,6 +12,8 @@ import re
 from typing import Any
 from urllib.parse import urlsplit
 
+from ..paging import Page, list_page
+
 # Configure logging
 logger = logging.getLogger(__name__)
 
@@ -101,11 +103,14 @@ def _storage_failure(message: str, exc: BaseException) -> dict[str, Any]:
             'error': unavailable or str(exc)}
 
 
-def _list_all_projects(list_resources: Any) -> list[Any]:
-    """List with all_projects=True, turning a policy denial into its message."""
+def _list_all_projects(list_resources: Any, page: Page | None = None) -> list[Any]:
+    """List with all_projects=True, turning a policy denial into its message.
+
+    With a page, only that page is read from the API.
+    """
     from ..connection import raise_if_cross_project_denied
     try:
-        return list(list_resources(all_projects=True))
+        return list_page(page, lambda **kw: list_resources(all_projects=True, **kw))
     except Exception as e:
         raise_if_cross_project_denied(e)
         raise
@@ -118,14 +123,15 @@ PROJECT_ATTRIBUTE_HIDDEN = (
 
 
 def _cross_project_list(conn: Any, list_resources: Any, key: str,
-                        owners: dict[str, str] | None = None) -> dict[str, Any]:
+                        owners: dict[str, str] | None = None,
+                        page: Page | None = None) -> dict[str, Any]:
     """List across projects; rows carry project_name and the result a scope.
 
     Cinder shows a backup's or group's owner project only to administrators
     (the *_project_attribute policies), so owners may fill in a missing one.
     """
     from ..connection import cross_project_items_scope, get_project_names
-    rows = [resource.to_dict() for resource in _list_all_projects(list_resources)]
+    rows = [resource.to_dict() for resource in _list_all_projects(list_resources, page)]
     names = get_project_names(conn)
     for row in rows:
         if not row.get('project_id') and owners:
@@ -150,7 +156,8 @@ def _group_owners(api: Any) -> dict[str, str]:
         return {}
 
 
-def get_volume_list(all_projects: bool = False) -> list[dict[str, Any]]:
+def get_volume_list(all_projects: bool = False,
+                    page: Page | None = None) -> list[dict[str, Any]]:
     """
     Get list of volumes with detailed information for current project.
     
@@ -158,7 +165,8 @@ def get_volume_list(all_projects: bool = False) -> list[dict[str, Any]]:
         all_projects: List volumes of every project the credential's OpenStack
             policy allows (requires ALLOW_CROSS_PROJECT_READ=true). Each volume
             then carries project_id and project_name.
-    
+        page: Read only this page from Cinder (default: every volume)
+
     Returns:
         List of volume dictionaries for current project
     """
@@ -178,10 +186,11 @@ def get_volume_list(all_projects: bool = False) -> list[dict[str, Any]]:
         volumes = []
         project_names: dict[str, str] = {}
         if all_projects:
-            listed = _list_all_projects(conn.volume.volumes)
+            listed = _list_all_projects(conn.volume.volumes, page)
             project_names = get_project_names(conn)
         else:
-            listed = conn.volume.volumes()
+            listed = list_page(page, lambda **kw: conn.volume.volumes(**kw),
+                               keep=lambda volume: validate_resource_ownership(volume, "Volume"))
         
         for volume in listed:
             # OpenStack policy already decided which projects are visible.
@@ -583,10 +592,13 @@ def _upload_volume_to_image(conn: Any, volume_name: str, **kwargs) -> dict[str, 
     }
 
 
-def get_volume_types() -> list[dict[str, Any]]:
+def get_volume_types(page: Page | None = None) -> list[dict[str, Any]]:
     """
     Get list of volume types.
-    
+
+    Args:
+        page: Read only this page from Cinder (default: every type)
+
     Returns:
         List of volume type dictionaries
     """
@@ -598,7 +610,8 @@ def get_volume_types() -> list[dict[str, Any]]:
         
         # Cinder lists only public types to administrators unless is_public is
         # the string "None"; a Python None is dropped from the query string.
-        for vol_type in conn.volume.types(is_public='None'):
+        for vol_type in list_page(page, lambda **kw: conn.volume.types(
+                is_public='None', **kw)):
             volume_types.append({
                 'id': vol_type.id,
                 'name': getattr(vol_type, 'name', 'unnamed'),
@@ -619,7 +632,8 @@ def get_volume_types() -> list[dict[str, Any]]:
         raise
 
 
-def get_volume_snapshots(all_projects: bool = False) -> list[dict[str, Any]]:
+def get_volume_snapshots(all_projects: bool = False,
+                         page: Page | None = None) -> list[dict[str, Any]]:
     """
     Get list of volume snapshots for current project.
     
@@ -627,7 +641,8 @@ def get_volume_snapshots(all_projects: bool = False) -> list[dict[str, Any]]:
         all_projects: List snapshots of every project the credential's
             OpenStack policy allows (requires ALLOW_CROSS_PROJECT_READ=true).
             Each snapshot then carries project_name.
-    
+        page: Read only this page from Cinder (default: every snapshot)
+
     Returns:
         List of snapshot dictionaries for current project
     """
@@ -645,10 +660,12 @@ def get_volume_snapshots(all_projects: bool = False) -> list[dict[str, Any]]:
         snapshots = []
         project_names: dict[str, str] = {}
         if all_projects:
-            listed = _list_all_projects(conn.volume.snapshots)
+            listed = _list_all_projects(conn.volume.snapshots, page)
             project_names = get_project_names(conn)
         else:
-            listed = conn.volume.snapshots()
+            listed = list_page(page, lambda **kw: conn.volume.snapshots(**kw),
+                               keep=lambda snapshot: getattr(snapshot, 'project_id', None)
+                               == current_project_id)
         
         for snapshot in listed:
             # Filter by current project
@@ -852,9 +869,11 @@ def set_volume_backups(action: str, backup_name: str | None = None, **kwargs) ->
             raise ValueError('backup_name is required')
         api = get_openstack_connection().block_storage
         if action == 'list' and kwargs.get('all_projects'):
-            return _cross_project_list(get_openstack_connection(), api.backups, 'backups')
+            return _cross_project_list(get_openstack_connection(), api.backups, 'backups',
+                                       page=kwargs.get('page'))
         if action == 'list':
-            backups = [b.to_dict() for b in api.backups()]
+            backups = [b.to_dict() for b in list_page(
+                kwargs.get('page'), lambda **kw: api.backups(**kw))]
             return {'success': True, 'backups': backups, 'count': len(backups)}
         if action == 'create':
             if not kwargs.get('volume_id'):
@@ -898,9 +917,11 @@ def set_volume_groups(action: str, group_name: str | None = None, **kwargs) -> d
         conn = get_openstack_connection()
         api = conn.block_storage
         if action == 'list' and kwargs.get('all_projects'):
-            return _cross_project_list(conn, api.groups, 'groups', _group_owners(api))
+            return _cross_project_list(conn, api.groups, 'groups', _group_owners(api),
+                                       page=kwargs.get('page'))
         if action == 'list':
-            groups = [g.to_dict() for g in api.groups()]
+            groups = [g.to_dict() for g in list_page(
+                kwargs.get('page'), lambda **kw: api.groups(**kw))]
             return {'success': True, 'groups': groups, 'count': len(groups)}
         if action == 'create':
             volume_types = kwargs.get('volume_types') or []
@@ -1318,15 +1339,19 @@ def set_volume_types(action: str, type_name: str, description: str = '') -> dict
         return _storage_failure('Volume type operation failed', exc)
 
 
-def get_volume_transfers() -> dict[str, Any]:
-    """List transfer requests visible in the authenticated Cinder project."""
+def get_volume_transfers(page: Page | None = None) -> dict[str, Any]:
+    """List transfer requests visible in the authenticated Cinder project.
+
+    With a page, only that page is read from Cinder.
+    """
     from ..connection import get_openstack_connection
 
     try:
         # Exclude transfer authorization keys from inventory responses.
         transfers = [{key: value for key,
             value in t.to_dict().items() if key != 'auth_key'}
-                     for t in get_openstack_connection().block_storage.transfers()]
+                     for t in list_page(page, lambda **kw: get_openstack_connection()
+                                        .block_storage.transfers(**kw))]
         return {'success': True, 'transfers': transfers, 'count': len(transfers)}
     except Exception as exc:
         return _storage_failure('Volume transfer listing failed', exc)

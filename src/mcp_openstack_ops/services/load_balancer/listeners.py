@@ -9,6 +9,7 @@ import logging
 from typing import Any
 
 from ...connection import get_openstack_connection
+from ...paging import Page, list_page
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +86,8 @@ def _with_tls_hint(message: str) -> str:
 
 
 
-def get_load_balancer_listeners(lb_name_or_id: str) -> dict[str, Any]:
+def get_load_balancer_listeners(lb_name_or_id: str,
+                                page: Page | None = None) -> dict[str, Any]:
     """
     Get listeners for a specific load balancer.
     
@@ -107,7 +109,9 @@ def get_load_balancer_listeners(lb_name_or_id: str) -> dict[str, Any]:
             }
         
         # Get listeners
-        listeners = list(conn.load_balancer.listeners(load_balancer_id=lb.id))
+        # page reads only that page of the load balancer's listeners.
+        listeners = list_page(page, lambda **kw: conn.load_balancer.listeners(
+            load_balancer_id=lb.id, **kw))
         listener_details = []
         
         for listener in listeners:

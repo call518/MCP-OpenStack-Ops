@@ -3,13 +3,14 @@
 import json
 
 from ..mcp_main import mcp
-from ..paging import DEFAULT_PAGE_LIMIT, page_bounds
+from ..paging import DEFAULT_PAGE_LIMIT, Page
 from ..services.key_manager import get_secrets as _query
 
 
 @mcp.tool()
 async def get_secrets(name: str = "", secret_type: str = "",
-                      limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
+                      limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
+                      include_total_count: bool = False) -> str:
     """List or show Barbican secrets of the current project (metadata only).
 
     Never returns a secret payload; payload retrieval is intentionally not
@@ -22,9 +23,10 @@ async def get_secrets(name: str = "", secret_type: str = "",
         secret_type: Filter for the list, e.g. opaque, certificate, private,
             symmetric, public, passphrase.
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; Barbican reports it without extra requests
     """
-    limit, offset = page_bounds(limit, offset)
-    return json.dumps(_query(name=name, secret_type=secret_type, limit=limit,
-                             offset=offset),
+    page = Page(limit, marker, include_total_count)
+    return json.dumps(_query(name=name, secret_type=secret_type, page=page),
                       indent=2, default=str)

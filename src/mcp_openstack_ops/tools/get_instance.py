@@ -16,7 +16,7 @@ from ..mcp_main import (
     logger,
     mcp,
 )
-from ..paging import DEFAULT_PAGE_LIMIT, PAGE_FIELD_NAMES, page_bounds
+from ..paging import DEFAULT_PAGE_LIMIT, Page, page_fields_of
 from ..services.compute import search_instances as _search_instances
 from ..settings import list_max_limit
 
@@ -31,7 +31,8 @@ async def get_instance(
     all_instances: bool = False,
     detailed: bool = True,
     limit: int | None = None,
-    offset: int = 0,
+    marker: str = "",
+    include_total_count: bool = False,
     case_sensitive: bool = False
 ) -> str:
     """
@@ -58,13 +59,16 @@ async def get_instance(
         detailed: If True, return detailed information; if False, return summary only
         limit: Most instances to return (default 50, or the server's
             LIST_MAX_LIMIT with all_instances=True; at most LIST_MAX_LIMIT)
-        offset: Items to skip; pass next_offset from the previous page
+        marker: Pass next_marker from the previous page to read the next page
+        include_total_count: Also return total_count, the number of all
+            items; this lists the whole collection
         case_sensitive: Case-sensitive search (default: False)
 
     Returns:
-        One page of instances in JSON with the page fields count, total_count,
-        limit, offset, has_next and next_offset; when has_next is true, read
-        the next page with offset=next_offset.
+        One page of instances in JSON with the page fields count, limit,
+        has_next and next_marker (and total_count on request); when has_next
+        is true, read the next page with marker=next_marker. all_instances
+        and status ask Nova for this page only.
         Each instance has boot_source: "image" or "volume" (boots from a Cinder
         volume). Summary mode doesn't look up the image of a volume-backed
         instance, so its image shows "unknown"; use detailed=True to resolve it
@@ -78,7 +82,7 @@ async def get_instance(
     """
     if limit is None:
         limit = list_max_limit() if all_instances else DEFAULT_PAGE_LIMIT
-    limit, offset = page_bounds(limit, offset)
+    page = Page(limit, marker, include_total_count)
     try:
         # Determine query method
         has_direct_names = names and names.strip()
@@ -94,8 +98,7 @@ async def get_instance(
             logger.info("Fetching all instances")
             result_data = await to_thread.run_sync(partial(_get_instance_details,
                 instance_names=None,
-                limit=limit,
-                offset=offset,
+                page=page,
                 enrich_images=detailed
             ))
             query_description = "All instances"
@@ -106,9 +109,7 @@ async def get_instance(
             names_list = [name.strip() for name in names.split(',') if name.strip()]
             result_data = await to_thread.run_sync(partial(_get_instance_details,
                 instance_names=names_list,
-                limit=limit,
-                offset=offset,
-                include_all=True,
+                page=page,
                 enrich_images=detailed
             ))
             query_description = f"Instances by names: {names}"
@@ -120,9 +121,7 @@ async def get_instance(
             ids_list = [id.strip() for id in ids.split(',') if id.strip()]
             result_data = await to_thread.run_sync(partial(_get_instance_details,
                 instance_names=ids_list,  # Use IDs as names for now
-                limit=limit,
-                offset=offset,
-                include_all=True,
+                page=page,
                 enrich_images=detailed
             ))
             query_description = f"Instances by IDs: {ids}"
@@ -130,15 +129,15 @@ async def get_instance(
         elif has_status_filter:
             # Filter by status
             logger.info(f"Fetching instances with status: {status}")
-            page = await to_thread.run_sync(partial(
-                _get_instances_by_status, status.upper(), limit=limit,
-                offset=offset, enrich_images=detailed))
+            status_page = await to_thread.run_sync(partial(
+                _get_instances_by_status, status.upper(), page=page,
+                enrich_images=detailed))
             result_data = {
                 "timestamp": datetime.now().isoformat(),
                 "query_type": "status_filter",
                 "status_filter": status.upper(),
-                "instances": page.get('instances', []),
-                **{name: page.get(name) for name in PAGE_FIELD_NAMES},
+                "instances": status_page.get('instances', []),
+                **page_fields_of(status_page),
             }
             query_description = f"Instances with status: {status}"
             
@@ -148,8 +147,9 @@ async def get_instance(
             result_data = await to_thread.run_sync(partial(_search_instances,
                 search_term=search_term,
                 search_fields=search_in.split(',') if search_in else ['name'],
-                limit=limit,
-                offset=offset,
+                limit=page.limit,
+                marker=page.marker,
+                include_total_count=include_total_count,
                 case_sensitive=case_sensitive,
                 with_pagination=True,
                 include_inactive=True

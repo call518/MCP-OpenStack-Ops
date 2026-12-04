@@ -2,12 +2,16 @@
 
 No live cloud. A fake connection answers each SDK list call made without a
 parent with N resources and each call scoped to a parent (positional argument
-or a filter such as network_id=) with a few children, and counts calls per
-method. The tests check, for every read tool:
+or a filter such as network_id=) with a few children. List calls honor
+``marker`` like the OpenStack APIs (or ignore it, to model a server that does
+not page), and the fake counts calls per method and the items each unscoped
+list call yields. The tests check, for every read tool:
 
 - it is classified below, so a new read tool cannot skip these checks;
 - a list tool returns at most LIST_MAX_LIMIT items with the standard page
-  fields, and offset reads the rest without gaps or repeats;
+  fields, and following next_marker returns every item once;
+- API-paged tools read at most limit + 1 items of their collection per page,
+  and still page correctly when the server ignores the marker;
 - its API calls per method do not grow with N (no per-item lookups).
 """
 
@@ -23,13 +27,15 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from openstack import exceptions as sdk_exceptions
 
 import mcp_openstack_ops.tools as tools_pkg
+from mcp_openstack_ops.paging import Page
 
 PROJECT = 'project-a'
 SMALL, LARGE = 30, 1200
 CHILDREN = 3
-PAGE_FIELDS = {'count', 'total_count', 'limit', 'offset', 'has_next', 'next_offset'}
+PAGE_FIELDS = {'count', 'limit', 'has_next', 'next_marker'}
 # Filters that scope a list call to one parent resource.
 PARENT_FILTERS = {
     'network_id', 'device_id', 'load_balancer_id', 'loadbalancer_id',
@@ -41,12 +47,12 @@ SINGLE_PREFIXES = ('get_', 'find_', 'fetch_')
 # Read tools that return one page of a list: tool -> (arguments, list path).
 PAGED = {
     'get_alarms': ({}, 'alarms'),
-    'get_compute_agents': ({}, None),  # see PAGED_MULTI
     'get_domains': ({}, 'domains'),
     'get_flavors': ({}, 'flavors'),
     'get_floating_ip_pools': ({}, 'pools'),
     'get_floating_ips': ({}, 'floating_ips'),
     'get_gnocchi_metrics': ({}, 'metrics'),
+    'get_gnocchi_resources': ({}, 'resources'),
     'get_heat_stack_details': ({'stack_name': 'stack-000000'}, 'resources'),
     'get_heat_stacks': ({}, 'stacks'),
     'get_hypervisor_details': ({}, 'result.hypervisors'),
@@ -99,15 +105,37 @@ PAGED = {
     'get_volume_types': ({}, 'volume_types'),
     'search_instances': ({'search_term': 'server'}, 'matching_instances'),
 }
-# Tools whose result holds several lists, each paged with the same
-# limit/offset and described under pagination.<list>.
+# Tools whose result holds several lists, each paged with the same limit and
+# marker and described under pagination.<list>.
 PAGED_MULTI = {
     'get_compute_agents': ({}, '', ('compute_services', 'hypervisors')),
     'get_availability_zones': ({}, 'result.availability_zones',
                                ('compute', 'network', 'volume')),
 }
-# Lists read with the service's own marker, not offset.
-MARKER_PAGED = {'get_gnocchi_resources'}
+# Tools that ask the OpenStack API for one page (limit + 1 items after the
+# marker) through their openstacksdk list call, or through Aodh, Barbican or
+# Gnocchi paging. The other paged tools list everything and page in memory,
+# because no single list call returns what they show: they match substrings,
+# sort, merge several listings, aggregate (hypervisor totals), or use a REST
+# call without paging.
+API_PAGED = {
+    'get_alarms', 'get_domains', 'get_floating_ips', 'get_gnocchi_resources',
+    'get_heat_stacks', 'get_identity_groups', 'get_image_detail_list',
+    'get_image_members', 'get_instance', 'get_instance_details',
+    'get_instances_by_status', 'get_keypair_list',
+    'get_load_balancer_amphorae', 'get_load_balancer_availability_zones',
+    'get_load_balancer_flavors', 'get_load_balancer_health_monitors',
+    'get_load_balancer_l7_policies', 'get_load_balancer_l7_rules',
+    'get_load_balancer_list', 'get_load_balancer_listeners',
+    'get_load_balancer_pool_members', 'get_load_balancer_pools',
+    'get_load_balancer_providers', 'get_load_balancer_quotas',
+    'get_network_agents', 'get_network_details', 'get_network_ports',
+    'get_roles', 'get_routers', 'get_secret_containers', 'get_secret_orders',
+    'get_secrets', 'get_security_groups', 'get_server_groups',
+    'get_services', 'get_subnets',
+    'get_volume_backups', 'get_volume_groups', 'get_volume_list',
+    'get_volume_snapshots', 'get_volume_transfers', 'get_volume_types',
+}
 # Read tools that do not return a list of resources.
 NOT_LISTS = {
     'get_floating_ip_port_forwardings': 'port forwardings of one floating IP',
@@ -126,16 +154,16 @@ NOT_LISTS = {
     'get_server_volumes': 'volumes attached to one instance',
     'get_usage_statistics': 'aggregated usage',
 }
-# Tools backed by REST calls the SDK fake does not model; the page contract
-# is checked with their REST listing replaced (see _install_rest_sources).
-REST_BACKED = {'get_alarms', 'get_gnocchi_metrics', 'get_secret_containers',
-               'get_secret_orders', 'get_secrets', 'get_volume_qos'}
+# Tools backed by REST calls the SDK fake does not model; their REST listing
+# is replaced (see _install_rest_sources) and the SDK call checks skip them.
+REST_BACKED = {'get_alarms', 'get_gnocchi_metrics', 'get_gnocchi_resources',
+               'get_secret_containers', 'get_secret_orders', 'get_secrets',
+               'get_volume_qos'}
 # Tools whose list holds the children of the one parent they are given; the
 # fake gives every parent N children for them.
 PARENT_LISTS = {'get_heat_stack_details', 'get_image_members',
                 'get_load_balancer_listeners', 'get_load_balancer_pool_members',
                 'get_server_migrations'}
-del PAGED['get_compute_agents']
 
 
 class State(str):
@@ -164,7 +192,7 @@ class FakeResource:
             scope={'project': {'id': PROJECT}}, user={'id': f'user-{index:06d}'},
             role={'id': f'role-{index:06d}'}, size=1, availability_zone='nova',
             zone_name='nova', zone_state={'available': True}, hosts=None,
-            microversion='2.96', **fields)
+            member_id=name, microversion='2.96', **fields)
 
     def __getattr__(self, name: str) -> Any:
         if name.startswith('__'):
@@ -193,27 +221,52 @@ class FakeProxy:
             raise AttributeError(method)
 
         def call(*args: Any, **kwargs: Any) -> Any:
-            self._cloud.calls[f'{self._service}.{method}'] += 1
-            if method == 'get' and self._service in self._cloud.rest_get:
-                return self._cloud.rest_get[self._service](*args, **kwargs)
+            cloud = self._cloud
+            cloud.calls[f'{self._service}.{method}'] += 1
+            if method == 'get' and self._service in cloud.rest_get:
+                return cloud.rest_get[self._service](*args, **kwargs)
             kind = method.removesuffix('s')
             if method.startswith(SINGLE_PREFIXES):
                 return FakeResource(kind, 0)
-            scoped = args or PARENT_FILTERS & kwargs.keys()
-            count = self._cloud.children if scoped else self._cloud.size
-            return [FakeResource(kind, i) for i in range(count)]
+            scoped = bool(args or PARENT_FILTERS & kwargs.keys())
+            if cloud.reject_paging and {'limit', 'marker'} & kwargs.keys():
+                raise sdk_exceptions.SDKException(
+                    'Endless pagination loop detected, aborting')
+            return cloud.listing(kind, cloud.children if scoped else cloud.size,
+                                 kwargs.get('marker'), scoped)
         return call
 
 
 class FakeCloud:
-    """Connection double: N resources per unscoped list call."""
+    """Connection double: N resources per unscoped list call.
 
-    def __init__(self, size: int, children: int = CHILDREN) -> None:
+    Like the SDK, a list call is a generator that pages on its own: it yields
+    every item after ``marker`` until the caller stops reading. ``max_read``
+    is the most items one unscoped list call yielded.
+    """
+
+    def __init__(self, size: int, children: int = CHILDREN,
+                 ignore_marker: bool = False, reject_paging: bool = False) -> None:
         self.size, self.children = size, children
+        self.ignore_marker = ignore_marker
+        # Like a server that ignores limit (the SDK then aborts an endless
+        # pagination loop) or fails on marker (Octavia quotas: HTTP 500).
+        self.reject_paging = reject_paging
         self.calls: Counter[str] = Counter()
+        self.max_read = 0
         self.current_project_id = PROJECT
         self.auth = {'project_id': PROJECT}
         self.rest_get: dict[str, Any] = {}
+
+    def listing(self, kind: str, count: int, marker: Any, scoped: bool):
+        items = [FakeResource(kind, i) for i in range(count)]
+        start = 0
+        if marker is not None and not self.ignore_marker:
+            start = [item.id for item in items].index(marker) + 1
+        for read, item in enumerate(items[start:], 1):
+            if not scoped:
+                self.max_read = max(self.max_read, read)
+            yield item
 
     def __getattr__(self, service: str) -> FakeProxy:
         if service.startswith('__'):
@@ -225,6 +278,10 @@ def _rest_rows(kind: str, size: int) -> list[dict[str, Any]]:
     return [{'id': f'{kind}-{i:06d}', 'alarm_id': f'{kind}-{i:06d}',
              'name': f'{kind}-{i:06d}', 'project_id': PROJECT, 'specs': {}}
             for i in range(size)]
+
+
+def _after(rows: list[dict[str, Any]], marker: Any, key: str = 'id') -> int:
+    return next((i + 1 for i, row in enumerate(rows) if row[key] == marker), 0)
 
 
 def _install_rest_sources(monkeypatch, cloud: FakeCloud) -> None:
@@ -248,21 +305,21 @@ def _install_rest_sources(monkeypatch, cloud: FakeCloud) -> None:
         def get(self, path, params=None):
             cloud.calls['alarming.alarms'] += 1
             rows = _rest_rows('alarm', cloud.size)
-            marker = (params or {}).get('marker')
-            start = next((i + 1 for i, row in enumerate(rows)
-                          if row['alarm_id'] == marker), 0)
+            start = _after(rows, (params or {}).get('marker'), 'alarm_id')
             page = rows[start:start + params['limit']]
             return SimpleNamespace(json=lambda: page, raise_for_status=lambda: None)
 
     monkeypatch.setattr(alarms, 'Adapter', AodhAdapter)
 
     class GnocchiResources:
-        def search(self, resource_type, query, details, limit, marker=None):
+        def search(self, resource_type, query, details, limit, marker=None,
+                   sorts=None):
+            # Gnocchi's marker paging is stable only with a unique sort key.
+            assert sorts == ['id:asc']
             cloud.calls['metric.resource_search'] += 1
             rows = [dict(row, type='generic', metrics={'cpu': f'metric-{i}'})
                     for i, row in enumerate(_rest_rows('resource', cloud.size))]
-            start = next((i + 1 for i, row in enumerate(rows)
-                          if row['id'] == marker), 0)
+            start = _after(rows, marker)
             return rows[start:start + limit]
 
     monkeypatch.setattr(gnocchi, '_context', lambda: (
@@ -294,8 +351,10 @@ def cloud_factory(monkeypatch):
     monkeypatch.setenv('ALLOW_CROSS_PROJECT_READ', 'false')
     monkeypatch.delenv('LIST_MAX_LIMIT', raising=False)
 
-    def make(size: int, tool: str = '') -> FakeCloud:
-        cloud = FakeCloud(size, size if tool in PARENT_LISTS else CHILDREN)
+    def make(size: int, tool: str = '', server: str = 'honors') -> FakeCloud:
+        cloud = FakeCloud(size, size if tool in PARENT_LISTS else CHILDREN,
+                          ignore_marker=server == 'ignores-marker',
+                          reject_paging=server == 'rejects-paging')
         for name, module in list(sys.modules.items()):
             if name.startswith('mcp_openstack_ops') and module is not None:
                 if hasattr(module, 'get_openstack_connection'):
@@ -335,10 +394,15 @@ def _page(tool: str, path: str, **kwargs: Any) -> tuple[dict[str, Any], list[Any
     return container, container[key]
 
 
+def _item_id(item: Any) -> Any:
+    return item.get('id') if isinstance(item, dict) else item
+
+
 def test_every_read_tool_is_classified():
-    classified = (set(PAGED) | set(PAGED_MULTI) | MARKER_PAGED | set(NOT_LISTS))
+    classified = set(PAGED) | set(PAGED_MULTI) | set(NOT_LISTS)
     assert set(TOOLS) - classified == set(), 'classify new read tools here'
     assert classified - set(TOOLS) == set(), 'remove deleted tools here'
+    assert API_PAGED <= set(PAGED)
 
 
 @pytest.mark.parametrize('tool', sorted(PAGED))
@@ -349,30 +413,62 @@ def test_list_tool_returns_one_page(cloud_factory, tool):
     container, items = _page(tool, path, limit=500, **kwargs)
 
     assert PAGE_FIELDS <= container.keys(), f'{tool}: page fields missing'
+    assert 'total_count' not in container, 'total_count only on request'
     assert container['limit'] == 100  # LIST_MAX_LIMIT default
     assert len(items) == container['count'] == 100
-    assert container['total_count'] > 100
     assert container['has_next'] is True
-    assert container['next_offset'] == 100
+    assert container['next_marker']
 
 
 @pytest.mark.parametrize('tool', sorted(PAGED))
-def test_offset_reads_every_item_once(cloud_factory, tool, monkeypatch):
+def test_total_count_on_request(cloud_factory, tool):
     kwargs, path = PAGED[tool]
-    monkeypatch.setenv('LIST_MAX_LIMIT', '400')
     cloud_factory(LARGE, tool)
 
-    seen, offset, total = [], 0, None
-    while offset is not None:
-        container, items = _page(tool, path, limit=400, offset=offset, **kwargs)
-        total = container['total_count']
-        seen += [item.get('id') if isinstance(item, dict) else item
-                 for item in items]
-        offset = container['next_offset']
+    container, _ = _page(tool, path, limit=10, include_total_count=True, **kwargs)
+
+    assert container['total_count'] > 100
+
+
+# Every paged tool against a server that honors markers; the SDK API-paged
+# tools also against one that ignores the marker and one whose paged
+# requests fail.
+WALKS = ([(tool, 'honors') for tool in sorted(PAGED)]
+         + [(tool, server) for tool in sorted(API_PAGED - REST_BACKED)
+            for server in ('ignores-marker', 'rejects-paging')])
+
+
+@pytest.mark.parametrize('tool,server', WALKS,
+                         ids=[f'{tool}-{server}' for tool, server in WALKS])
+def test_next_marker_reads_every_item_once(cloud_factory, monkeypatch, tool,
+                                           server):
+    kwargs, path = PAGED[tool]
+    monkeypatch.setenv('LIST_MAX_LIMIT', '400')
+    cloud_factory(LARGE, tool, server)
+
+    container, items = _page(tool, path, limit=400, include_total_count=True,
+                             **kwargs)
+    total = container['total_count']
+    seen = [_item_id(item) for item in items]
+    while container['has_next']:
+        container, items = _page(tool, path, limit=400,
+                                 marker=container['next_marker'], **kwargs)
+        seen += [_item_id(item) for item in items]
 
     assert len(seen) == total
     ids = [item for item in seen if item is not None]
     assert len(set(ids)) == len(ids), f'{tool}: an item was repeated'
+
+
+@pytest.mark.parametrize('tool', sorted(API_PAGED - REST_BACKED))
+def test_api_paged_tool_reads_one_page_from_the_api(cloud_factory, tool):
+    kwargs, path = PAGED[tool]
+    cloud = cloud_factory(LARGE, tool)
+
+    first, _ = _page(tool, path, limit=20, **kwargs)
+    _page(tool, path, limit=20, marker=first['next_marker'], **kwargs)
+
+    assert cloud.max_read <= 21, f'{tool} read {cloud.max_read} items for a page'
 
 
 @pytest.mark.parametrize('tool', sorted(PAGED_MULTI))
@@ -403,6 +499,42 @@ def test_list_tool_calls_do_not_grow_with_size(cloud_factory, tool):
     assert grown == {}, f'{tool}: calls grow with the number of resources'
 
 
+# The openstacksdk proxy list methods that API-paged tools call with
+# limit and marker. A fake accepts any argument, so check the real SDK.
+SDK_PAGED_CALLS = {
+    'compute': ('servers', 'server_groups', 'keypairs'),
+    'network': ('networks', 'subnets', 'ports', 'ips', 'routers',
+                'security_groups', 'agents'),
+    'block_storage': ('volumes', 'snapshots', 'types', 'backups', 'groups',
+                      'transfers'),
+    'image': ('images', 'members'),
+    'orchestration': ('stacks',),
+    'identity': ('domains', 'groups', 'roles', 'services'),
+    'load_balancer': ('load_balancers', 'listeners', 'pools', 'members',
+                      'health_monitors', 'l7_policies', 'l7_rules', 'amphorae',
+                      'availability_zones', 'flavors', 'providers', 'quotas'),
+}
+PROXY_MODULES = {
+    'compute': 'openstack.compute.v2._proxy',
+    'network': 'openstack.network.v2._proxy',
+    'block_storage': 'openstack.block_storage.v3._proxy',
+    'image': 'openstack.image.v2._proxy',
+    'orchestration': 'openstack.orchestration.v1._proxy',
+    'identity': 'openstack.identity.v3._proxy',
+    'load_balancer': 'openstack.load_balancer.v2._proxy',
+}
+
+
+@pytest.mark.parametrize('service,method', [
+    (service, method) for service, methods in SDK_PAGED_CALLS.items()
+    for method in methods])
+def test_sdk_list_calls_take_paging_parameters(service, method):
+    proxy = importlib.import_module(PROXY_MODULES[service]).Proxy
+    parameters = inspect.signature(getattr(proxy, method)).parameters.values()
+    assert any(p.kind is p.VAR_KEYWORD for p in parameters), (
+        f'{service}.{method} takes no query parameters; page it in memory')
+
+
 def test_invalid_list_max_limit_names_the_variable(cloud_factory, monkeypatch):
     monkeypatch.setenv('LIST_MAX_LIMIT', 'abc')
     cloud_factory(SMALL)
@@ -411,11 +543,19 @@ def test_invalid_list_max_limit_names_the_variable(cloud_factory, monkeypatch):
         asyncio.run(TOOLS['get_volume_list']())
 
 
-def test_paged_tools_document_limit_and_offset():
+def test_foreign_marker_is_rejected_by_memory_paging(cloud_factory):
+    cloud_factory(SMALL)
+
+    out = asyncio.run(TOOLS['get_flavors'](marker='flavor-000003'))
+
+    assert 'Invalid marker' in out and 'next_marker' in out
+
+
+def test_paged_tools_take_the_page_parameters():
     for tool in set(PAGED) | set(PAGED_MULTI):
         params = inspect.signature(TOOLS[tool]).parameters
-        assert {'limit', 'offset'} <= params.keys(), tool
-        assert 'include_all' not in params, tool
+        assert {'limit', 'marker', 'include_total_count'} <= params.keys(), tool
+        assert not {'offset', 'include_all'} & params.keys(), tool
 
 
 @pytest.mark.parametrize('tool', ['get_instance', 'get_instance_details'])
@@ -431,23 +571,96 @@ def test_all_instances_page_defaults_to_list_max_limit(cloud_factory, tool, limi
     assert len(items) == container['limit'] == expected
 
 
-@pytest.mark.parametrize('total,limit,offset,expected', [
-    (0, 50, 0, {'count': 0, 'has_next': False, 'next_offset': None}),
-    (120, 50, 100, {'count': 20, 'has_next': False, 'next_offset': None}),
-    (120, 50, 50, {'count': 50, 'has_next': True, 'next_offset': 100}),
-    (120, 50, 500, {'count': 0, 'has_next': False, 'next_offset': None}),
-])
-def test_page_fields_edges(total, limit, offset, expected):
-    from mcp_openstack_ops.paging import page_fields
-    fields = page_fields(total, limit, offset)
-    assert {key: fields[key] for key in expected} == expected
-    assert fields['total_count'] == total
+# --- Page itself --------------------------------------------------------------
+
+def _rows(count: int) -> list[dict[str, str]]:
+    return [{'id': f'r{i}'} for i in range(count)]
 
 
-@pytest.mark.parametrize('limit,offset,expected', [
-    (0, -5, (1, 0)), (500, 3, (100, 3)), (7, 0, (7, 0)),
+@pytest.mark.parametrize('limit,marker,expected', [
+    (0, None, (1, ['r0'], True, '1')),
+    (500, None, (100, [f'r{i}' for i in range(100)], True, '100')),
+    (50, '100', (50, [f'r{i}' for i in range(100, 120)], False, None)),
+    (50, '500', (50, [], False, None)),
 ])
-def test_page_bounds_clamp(monkeypatch, limit, offset, expected):
-    from mcp_openstack_ops.paging import page_bounds
+def test_page_slice(monkeypatch, limit, marker, expected):
     monkeypatch.delenv('LIST_MAX_LIMIT', raising=False)
-    assert page_bounds(limit, offset) == expected
+    page = Page(limit, marker)
+    items = page.slice(_rows(120))
+    assert (page.limit, [row['id'] for row in items], page.has_next,
+            page.next_marker) == expected
+
+
+@pytest.mark.parametrize('ignore_marker', [False, True])
+def test_page_fetch_walks_every_page(ignore_marker):
+    rows = _rows(95)
+    reads = []
+
+    def list_call(limit=None, marker=None):
+        start = 0 if marker is None or ignore_marker else _after(rows, marker)
+        for read, row in enumerate(rows[start:], 1):
+            yield row
+            if limit is not None:
+                reads.append(read)
+
+    seen, marker = [], None
+    while True:
+        page = Page(10, marker)
+        seen += [row['id'] for row in page.fetch(list_call)]
+        if not page.has_next:
+            break
+        marker = page.next_marker
+        assert page.marker_ignored is (ignore_marker and len(seen) > 10)
+
+    # Past page 2 too: a server that ignores the marker must not repeat pages.
+    assert seen == [row['id'] for row in rows]
+    if not ignore_marker:
+        assert max(reads) <= 11
+
+
+def test_page_fetch_total_counts_only_kept_items():
+    rows = _rows(10)
+    page = Page(3, include_total_count=True)
+
+    page.fetch(lambda **kw: iter(rows), keep=lambda row: row['id'] != 'r4')
+
+    assert page.total_count == 9
+
+
+def test_page_fetch_falls_back_when_paging_fails():
+    rows = _rows(12)
+
+    def list_call(**query):
+        if query:
+            raise sdk_exceptions.SDKException('Endless pagination loop detected')
+        return iter(rows)
+
+    page = Page(5)
+    assert [row['id'] for row in page.fetch(list_call)] == ['r0', 'r1', 'r2', 'r3', 'r4']
+    assert page.marker_ignored and page.has_next
+
+
+def test_page_fetch_reports_errors_not_about_paging():
+    def list_call(**query):
+        raise sdk_exceptions.ForbiddenException('policy does not allow')
+
+    with pytest.raises(sdk_exceptions.ForbiddenException):
+        Page(5).fetch(list_call)
+
+
+def test_page_fetch_reports_a_deleted_marker_item():
+    rows = _rows(30)
+    page = Page(10)
+    page.fetch(lambda **kw: iter(rows))
+    marker = page.next_marker
+    remaining = [row for row in rows if row['id'] != 'r9']
+
+    with pytest.raises(ValueError, match='may have been deleted'):
+        Page(10, marker).fetch(lambda **kw: iter(remaining))
+
+
+def test_page_fields_carry_total_only_on_request():
+    assert 'total_count' not in Page(5).fields(5)
+    page = Page(5, include_total_count=True)
+    page.slice(_rows(7))
+    assert page.fields(5)['total_count'] == 7

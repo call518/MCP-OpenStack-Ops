@@ -9,11 +9,13 @@ import logging
 from typing import Any
 
 from ...connection import get_openstack_connection
+from ...paging import Page, list_page
 
 logger = logging.getLogger(__name__)
 
 
-def get_load_balancer_l7_policies(listener_name_or_id: str = "") -> dict[str, Any]:
+def get_load_balancer_l7_policies(listener_name_or_id: str = "",
+                                  page: Page | None = None) -> dict[str, Any]:
     """
     Get L7 policies for a listener or all policies.
     
@@ -36,10 +38,11 @@ def get_load_balancer_l7_policies(listener_name_or_id: str = "") -> dict[str, An
                     'success': False,
                     'message': f'Listener not found: {listener_name_or_id}'
                 }
-            policies = list(conn.load_balancer.l7_policies(listener_id=listener.id))
+            policies = list_page(page, lambda **kw: conn.load_balancer.l7_policies(
+                listener_id=listener.id, **kw))
         else:
             # Get all L7 policies
-            policies = list(conn.load_balancer.l7_policies())
+            policies = list_page(page, lambda **kw: conn.load_balancer.l7_policies(**kw))
         
         policy_details = []
         for policy in policies:
@@ -168,7 +171,8 @@ def set_load_balancer_l7_policy(action: str, **kwargs) -> dict[str, Any]:
         }
 
 
-def get_load_balancer_l7_rules(policy_name_or_id: str) -> dict[str, Any]:
+def get_load_balancer_l7_rules(policy_name_or_id: str,
+                               page: Page | None = None) -> dict[str, Any]:
     """
     Get L7 rules for a specific L7 policy.
     
@@ -189,7 +193,9 @@ def get_load_balancer_l7_rules(policy_name_or_id: str) -> dict[str, Any]:
                 'message': f'L7 policy not found: {policy_name_or_id}'
             }
         
-        rules = list(conn.load_balancer.l7_rules(l7_policy=policy.id))
+        # page reads only that page of the policy's rules.
+        rules = list_page(page, lambda **kw: conn.load_balancer.l7_rules(
+            l7_policy=policy.id, **kw))
         
         rule_details = []
         for rule in rules:

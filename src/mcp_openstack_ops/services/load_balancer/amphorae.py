@@ -9,6 +9,7 @@ import logging
 from typing import Any
 
 from ...connection import get_openstack_connection
+from ...paging import list_page
 
 logger = logging.getLogger(__name__)
 
@@ -42,10 +43,12 @@ def get_load_balancer_amphorae(lb_name_or_id: str = "", **kwargs) -> dict[str, A
                     'success': False,
                     'message': f'Load balancer not found: {loadbalancer_id}'
                 }
-            amphorae = list(conn.load_balancer.amphorae(loadbalancer_id=lb.id))
+            amphorae = list_page(kwargs.get('page'), lambda **kw: conn.load_balancer.amphorae(
+                loadbalancer_id=lb.id, **kw))
         else:
             # Get all amphorae
-            amphorae = list(conn.load_balancer.amphorae())
+            amphorae = list_page(kwargs.get('page'),
+                                 lambda **kw: conn.load_balancer.amphorae(**kw))
         
         amphora_details = []
         for amphora in amphorae:

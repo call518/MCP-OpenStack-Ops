@@ -53,7 +53,7 @@ Options:
 | `MCP_LOG_LEVEL` | Logging level | `INFO` | Development debugging |
 | `ALLOW_MODIFY_OPERATIONS` | Enable modify operations | `false` | Safety control for state modifications |
 | `ALLOW_CROSS_PROJECT_READ` | Enable `all_projects=true` on supported list tools | `false` | Exposes the feature only; OpenStack policy decides access. Advanced; see the [cross-project reads guide](cross-project-guide.md) |
-| `LIST_MAX_LIMIT` | Most items one call of any list tool returns; each tool's `limit` (default 50) is capped by it, and `get_instance` and `get_instance_details` with `all_instances=true` use it as their default | `100` | Positive integer. One instance row is roughly 300-400 tokens; lower it for small-context models, which then read further pages with `offset` (`marker` for `get_gnocchi_resources`). An invalid value makes list calls fail |
+| `LIST_MAX_LIMIT` | Most items one call of any list tool returns; each tool's `limit` (default 50) is capped by it, and `get_instance` and `get_instance_details` with `all_instances=true` use it as their default | `100` | Positive integer. One instance row is roughly 300-400 tokens; lower it for small-context models, which then read further pages with `marker`. An invalid value makes list calls fail |
 | `INSTANCE_FILTER_MAX_MATCHES` | Most instances a filter-based `set_instance` call may act on (`name_contains`, `status`, `flavor_contains`, `image_contains`) | `100` | Positive integer. More matches are refused without acting on any instance; an invalid value makes such calls fail. Independent of `LIST_MAX_LIMIT`: matches are collected in one internal listing |
 | `FASTMCP_TYPE` | Transport type | `stdio` | Rarely needed to change |
 | `FASTMCP_HOST` | HTTP host address | `127.0.0.1` | For HTTP mode only |
