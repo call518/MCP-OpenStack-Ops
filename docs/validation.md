@@ -1443,3 +1443,29 @@ an earlier full summary.
   temporary subnet; this version of the script was not run. ruff reports no
   findings in `src`, `tests` and `scripts`. The interface actions were not
   exercised against a live cloud (⚠️ Live unverified).
+- **Claude Code prompt check (2026-12-04 UTC; partial; `bcf88bb`):** Kolla 2026.2 lab, Claude Code calling the MCP
+  server, one Korean multi-step prompt run by the user, results taken from the
+  client's final report. Prefixed test resources were created in stages and
+  all deleted; the client's final listing found none left and quotas back at
+  their starting values. New or changed paths: `set_routers`
+  `set_external_gateway` and `unset_external_gateway`, and `add_interface` and
+  `remove_interface` by subnet, were confirmed by reading the router back; a
+  second gateway, `add_interface` without subnet or port, and `set_keypair`
+  create without `public_key` were refused by the tool before OpenStack was
+  called, and no keypair was created; importing a public key succeeded. A
+  floating IP, a port forwarding rule created with `internal_port_id`, and a
+  load balancer with two ONLINE members worked on the subnet attached this
+  way. The same run also confirmed instance lifecycle actions, resize and
+  shelve, a `force` snapshot and backup of an in-use volume, a volume from the
+  snapshot and a backup restore, an image snapshot with metadata, L7 policy
+  and rule, Barbican key order and ACL, Gnocchi measures, an Aodh alarm
+  reaching `ok`, and a Heat stack with a nested template in `files` that the
+  client wrote (network, router, Octavia load balancer, ResourceGroup of
+  servers with data volumes), created and scaled from one to two servers with
+  `existing=true`. The client's first Heat validate failed with HTTP 400 on
+  its own template (a `name` property on `OS::Octavia::HealthMonitor`); after
+  the fix it passed. The client deviated from the prompt twice (it sent one
+  volume deletion before reading back the previous one, and used a shell for
+  waiting and to read event output); neither affected the results. The
+  `port` path of the interface actions was not run live. This is not a
+  full-toolset summary.

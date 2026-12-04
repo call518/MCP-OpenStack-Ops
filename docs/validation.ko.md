@@ -1220,3 +1220,24 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   합니다. 이 버전의 스크립트는 실행하지 않았습니다. ruff는 `src`, `tests`, `scripts`에서
   문제를 보고하지 않았습니다. interface action은 live 클라우드에서 실행하지
   않았습니다(⚠️ Live unverified).
+- **Claude Code 요청문 점검 (2026-12-04 UTC, partial, `bcf88bb`):** Kolla 2026.2 랩에서 Claude Code가 MCP 서버를 호출했고, 사용자가 한국어
+  다단계 요청문 하나를 실행했으며, 결과는 클라이언트의 최종 보고에서 가져왔습니다.
+  접두어를 붙인 테스트 리소스를 단계별로 만들고 모두 삭제했으며, 클라이언트의 마지막
+  조회에서 남은 리소스는 없었고 quota도 시작 시점 값으로 돌아왔습니다. 새로 추가했거나
+  바뀐 경로: `set_routers`의 `set_external_gateway`와 `unset_external_gateway`,
+  서브넷으로 한 `add_interface`와 `remove_interface`는 라우터를 다시 조회해 확인됐습니다.
+  두 번째 게이트웨이 설정, subnet과 port 없는 `add_interface`, `public_key` 없는
+  `set_keypair` create는 OpenStack을 호출하기 전에 도구가 거부했고 keypair는 만들어지지
+  않았습니다. public key 가져오기는 성공했습니다. 이렇게 연결한 서브넷에서 Floating IP,
+  `internal_port_id`로 만든 포트포워딩 규칙, 멤버 두 개가 ONLINE인 로드밸런서가
+  동작했습니다. 같은 실행에서 인스턴스 생명주기 action, resize와 shelve, 사용 중인
+  볼륨의 `force` 스냅샷과 백업, 스냅샷에서 만든 볼륨과 백업 복원, 메타데이터를 붙인 이미지
+  스냅샷, L7 정책과 규칙, Barbican 키 order와 ACL, Gnocchi 측정값, `ok`에 도달한 Aodh
+  알람, 그리고 클라이언트가 직접 작성해 `files`에 중첩 템플릿을 넣은 Heat 스택(네트워크,
+  라우터, Octavia 로드밸런서, 데이터 볼륨을 붙인 서버의 ResourceGroup)의 생성과
+  `existing=true`로 서버 1대에서 2대로 늘린 scale-out도 확인됐습니다. 클라이언트의 첫 Heat
+  validate는 자신이 쓴 템플릿 문제(`OS::Octavia::HealthMonitor`의 `name` 속성)로 HTTP
+  400이 났고, 수정 후 통과했습니다. 클라이언트는 요청문에서 두 번 벗어났습니다(앞 볼륨
+  삭제를 재조회하기 전에 다음 볼륨 삭제를 보냈고, 대기와 이벤트 출력 읽기에 셸을
+  사용함). 어느 쪽도 결과에 영향을 주지 않았습니다. interface action의 `port` 경로는
+  live로 실행하지 않았습니다. 전체 도구 요약이 아닙니다.
