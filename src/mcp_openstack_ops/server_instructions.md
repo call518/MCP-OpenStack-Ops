@@ -25,4 +25,5 @@ Numbers and monitoring
 - Gnocchi metrics vcpus, memory, and disk.root.size record flavor sizes, not usage.
 
 Large projects
-- Instance and load balancer listings paginate (50 per request by default, at most the server's LIST_MAX_LIMIT). Use limit and offset; use include_all only when the user needs every item.
+- Every list tool returns one page: 50 items by default, at most the server's LIST_MAX_LIMIT. Each page reports count, total_count, has_next and next_offset (under pagination.<list> when a result holds several lists; get_gnocchi_resources uses next_marker).
+- When has_next is true the page is partial: give total_count as the total, never count. Read more pages with offset=next_offset only when the user needs every item; otherwise narrow the query by name or filter.

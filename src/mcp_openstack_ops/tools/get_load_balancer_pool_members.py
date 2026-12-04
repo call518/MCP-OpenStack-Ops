@@ -7,10 +7,11 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_load_balancer_pool_members(pool_name_or_id: str) -> str:
+async def get_load_balancer_pool_members(pool_name_or_id: str, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get members for a specific OpenStack load balancer pool.
 
@@ -28,10 +29,13 @@ async def get_load_balancer_pool_members(pool_name_or_id: str) -> str:
 
     Args:
         pool_name_or_id: Pool name or ID to query members for
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
         
     Returns:
         JSON string containing member details for the pool
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         from ..functions import get_load_balancer_pool_members
         
@@ -43,6 +47,7 @@ async def get_load_balancer_pool_members(pool_name_or_id: str) -> str:
             "result": result
         }
         
+        paginate_key(response["result"], 'members', limit, offset, drop=('member_count',))
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:

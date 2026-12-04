@@ -62,7 +62,9 @@ async def test_default_cinder_lists_are_unchanged(conn, enabled, name, attr, key
 
     getattr(conn.block_storage, attr).assert_called_once_with()
     assert reply == {'success': True, key: [
-        {'id': 'a', 'name': 'a', 'project_id': CURRENT}], 'count': 1}
+        {'id': 'a', 'name': 'a', 'project_id': CURRENT}], 'count': 1,
+        'total_count': 1, 'limit': 50, 'offset': 0, 'has_next': False,
+        'next_offset': None}
 
 
 def test_default_server_groups_are_unchanged(conn, enabled):

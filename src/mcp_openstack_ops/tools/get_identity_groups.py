@@ -4,10 +4,11 @@ import json
 
 from ..functions import set_identity_groups
 from ..mcp_main import mcp
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_identity_groups(group_name: str = "", domain_id: str = "default") -> str:
+async def get_identity_groups(group_name: str = "", domain_id: str = "default", limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """List Keystone groups subject to cloud policy, or show one group.
 
     Args:
@@ -15,8 +16,11 @@ async def get_identity_groups(group_name: str = "", domain_id: str = "default") 
             otherwise list groups.
         domain_id: Domain ID used to find group_name (default: 'default');
             ignored for the list.
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
     """
+    limit, offset = page_bounds(limit, offset)
     if group_name:
         return json.dumps(set_identity_groups(
             action='show', group_name=group_name, domain_id=domain_id), indent=2)
-    return json.dumps(set_identity_groups(action='list'), indent=2)
+    return json.dumps(paginate_key(set_identity_groups(action='list'), 'groups', limit, offset, drop=('count',)), indent=2)

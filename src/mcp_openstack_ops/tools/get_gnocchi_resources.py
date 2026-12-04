@@ -4,6 +4,7 @@ import json
 
 from ..functions import get_gnocchi_resources as _get_gnocchi_resources
 from ..mcp_main import mcp
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds
 
 
 @mcp.tool()
@@ -12,7 +13,7 @@ async def get_gnocchi_resources(
     resource_id: str = "",
     filters: str = "",
     history: bool = False,
-    limit: int = 100,
+    limit: int = DEFAULT_PAGE_LIMIT,
     marker: str = "",
 ) -> str:
     """
@@ -30,15 +31,19 @@ async def get_gnocchi_resources(
         filters: JSON object of attribute equality filters for listing, for
             example {"display_name": "vm1"} or {"original_resource_id": "..."}
         history: With resource_id, return the resource's revision history
-        limit: Maximum resources or revisions to return (1-1000, default 100)
-        marker: Pagination marker from a previous next_marker value
+        limit: Most resources or revisions to return (default 50, at most the
+            server's LIST_MAX_LIMIT)
+        marker: Pagination marker; pass next_marker from the previous page
 
     Requires a metric endpoint in the Keystone catalog. Results are limited to
     the current project. Missing services or denied calls return failure.
 
     Returns:
-        JSON string with resources, a single resource, or its history.
+        JSON string with resources, a single resource, or its history. A
+        listing has has_next and next_marker; Gnocchi pages by marker, so
+        there is no offset or total_count.
     """
+    limit, _ = page_bounds(limit, 0)
     result = _get_gnocchi_resources(
         resource_type=resource_type, resource_id=resource_id or None,
         filters=filters or None, history=history, limit=limit,

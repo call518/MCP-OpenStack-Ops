@@ -60,7 +60,8 @@ def test_search_page_follows_setting(servers, monkeypatch):
                                     with_pagination=True)
 
     assert len(page['instances']) == 30
-    assert page['pagination'] == {'limit': 30, 'offset': 0, 'has_more': True}
+    assert (page['limit'], page['offset'], page['has_next'], page['total_count']) == (
+        30, 0, True, 250)
 
 
 def test_invalid_search_setting_names_the_variable(servers, monkeypatch):

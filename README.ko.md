@@ -306,13 +306,25 @@ VS Code 확장으로 쓰는 Claude Code는 둘 다 지원하며, 다중 사용�
 단위 테스트 결과는 [docs/validation.ko.md](docs/validation.ko.md)에 기록되어
 있습니다.
 
+**목록 페이지 처리:** 목록을 반환하는 모든 조회 도구는 한 페이지를 반환합니다.
+`limit`의 기본값은 50이고(`all_instances=true`인 `get_instance`와
+`get_instance_details`는 서버의 `LIST_MAX_LIMIT`), 최대값은 `LIST_MAX_LIMIT`(기본값
+100)입니다. 다음 페이지는 `offset`으로 읽습니다. 각 페이지는 `count`,
+`total_count`, `limit`, `offset`, `has_next`, `next_offset`을 보고합니다.
+`get_compute_agents`와 `get_availability_zones`는 목록별로 `pagination` 아래에
+보고하고, `get_gnocchi_resources`는 `next_marker`로 페이지를 넘깁니다.
+2026-12-04 이전에는 대부분의 목록 도구가 모든 항목을 반환했고,
+`get_instance_details`와 `get_load_balancer_list`의 `include_all`(현재 제거됨)이
+한도를 해제했습니다. 페이지 처리는 **⚠️ Live unverified**입니다. 리소스 1,200개를
+흉내 낸 목록으로 단위 테스트만 거쳤습니다.
+
 **분류별 상세 매핑**
 
 ### 1. 🖥️ **Compute (Nova)**
 
 | OpenStack CLI 명령 | MCP 도구 | Status | 비고 |
 |---------------------|---------|------|------|
-| `openstack server list` | `get_instance` | ✅ | 서로 다른 reader 프로젝트가 각각 소유한 VM 정확히 10개를 반환함. 제한된 랩 검증만 수행. 한 번 호출에 최대 `LIST_MAX_LIMIT`개 반환(기본값 100, 이전에는 고정 200. 2026-11-17, 단위 테스트만 거침). 각 인스턴스의 `flavor`는 이름과 크기를 보고함. flavor가 ID로만 주어지면(compute microversion 2.47 미만) 조회하며, 알 수 없는 크기는 0이 아니라 `null` (2026-11-20 targeted check: 나열된 모든 VM의 이름이 채워짐). 상세 모드(`detailed=true`)에서는 인스턴스마다 `description`을 표시하며 요약 모드에서는 생략. 2026-11-23 UTC targeted check: VM에 설정한 description을 다시 읽어 확인 |
+| `openstack server list` | `get_instance` | ✅ | 서로 다른 reader 프로젝트가 각각 소유한 VM 정확히 10개를 반환함. 제한된 랩 검증만 수행. 한 번 호출에 최대 `LIST_MAX_LIMIT`개 반환(기본값 100, 이전에는 고정 200. 2026-11-17, 단위 테스트만 거침). 2026-12-04부터 `all_instances=true`도 한 페이지를 반환(위의 목록 페이지 처리 참고). 각 인스턴스의 `flavor`는 이름과 크기를 보고함. flavor가 ID로만 주어지면(compute microversion 2.47 미만) 조회하며, 알 수 없는 크기는 0이 아니라 `null` (2026-11-20 targeted check: 나열된 모든 VM의 이름이 채워짐). 상세 모드(`detailed=true`)에서는 인스턴스마다 `description`을 표시하며 요약 모드에서는 생략. 2026-11-23 UTC targeted check: VM에 설정한 description을 다시 읽어 확인 |
 | `openstack server show` | `get_instance` | ✅ | 자기 프로젝트의 테스트 리소스 조회 완료. 다른 프로젝트의 비공개 ID는 상세 정보를 반환하지 않음. 소유 ID 16개 일괄 조회는 주장하지 않음. 각 인스턴스는 `boot_source`(`image` 또는 `volume`)를 보고함. 요약 모드에서는 볼륨 부팅 인스턴스의 이미지를 unknown으로 표시하고, `detailed=true`이면 부팅 볼륨에서 이미지를 찾음. 2026-11-10 OpenStack 2026.1 점검(3.7.6): 볼륨 부팅 서버는 요약 모드와 상세 모드 모두에서 `volume`, 그 밖에는 `image`. 상세 모드는 부팅 볼륨에서 이미지 이름을 찾음. `description`(상세 모드): 2026-11-23 UTC targeted check에서 VM에 설정한 description을 다시 읽어 확인 |
 | `openstack server create` | `set_instance` (action="create") | ✅ | **ENHANCED** - 일괄 생성 지원. 아래 볼륨 옵션을 주지 않으면 이미지를 flavor의 로컬 디스크로 부팅함. 2026-11-10 targeted check: 서버가 ACTIVE에 도달 |
 | `openstack server create --boot-from-volume <size>` | `set_instance` (action="create", `boot_from_volume`, `volume_size`) | ✅ | 루트 디스크를 이미지로 새로 만든 Cinder 볼륨에 둠. 선택적 `volume_type`과 `delete_on_termination`, 일괄 생성 지원. 2026-11-10 targeted check: 한 번의 호출로 만든 서버 3대가 ACTIVE에 도달했고, 각각 `/dev/vda`의 부팅 가능한 10 GB 볼륨을 사용. 2026-11-10 OpenStack 2026.1 점검(3.7.6): `volume_type`을 지정한 1 GB 루트 볼륨. 서버를 삭제하면 루트 볼륨도 삭제되었고, `delete_on_termination=false`이면 유지됨 |
@@ -522,7 +534,7 @@ Octavia 도구는 openstacksdk의 속성 이름(`is_admin_state_up`, `is_enabled
 
 | OpenStack CLI 명령 | MCP 도구 | Status | 비고 |
 |---------------------|---------|------|------|
-| `openstack loadbalancer list` | `get_load_balancer_list` | ✅ | 페이지 처리를 지원하는 로드밸런서 목록. 한 번 호출에 최대 `LIST_MAX_LIMIT`개 반환(기본값 100, 이전에는 고정 200). `vip_qos_policy_id`, `flavor_id`, `availability_zone`을 표시. Octavia가 아직 정하지 않은 시각은 `null`(이전에는 문자열 "None"). 2026-11-23 UTC targeted check(Octavia 16.1.1, amphora provider, SINGLE topology): Octavia flavor와 가용 영역을 지정해 만든 로드밸런서가 두 값과 함께 나열되었고, 새 로드밸런서의 `updated_at`이 `null`로 조회됨 |
+| `openstack loadbalancer list` | `get_load_balancer_list` | ✅ | 페이지 처리를 지원하는 로드밸런서 목록. 한 번 호출에 최대 `LIST_MAX_LIMIT`개 반환(기본값 100, 이전에는 고정 200). 2026-12-04에 `include_all` 제거(위의 목록 페이지 처리 참고). `vip_qos_policy_id`, `flavor_id`, `availability_zone`을 표시. Octavia가 아직 정하지 않은 시각은 `null`(이전에는 문자열 "None"). 2026-11-23 UTC targeted check(Octavia 16.1.1, amphora provider, SINGLE topology): Octavia flavor와 가용 영역을 지정해 만든 로드밸런서가 두 값과 함께 나열되었고, 새 로드밸런서의 `updated_at`이 `null`로 조회됨 |
 | `openstack loadbalancer show` | `get_load_balancer_details` | ✅ | 2026-11-12 Octavia targeted read check 통과. `vip_qos_policy_id`를 포함한 로드밸런서 상세 정보. 풀은 각 풀의 `listeners` 참조로 리스너에 연결. 2026-11-22 UTC targeted check: `vip_qos_policy_id`가 표시됨. 결과의 `flavor_id`와 `availability_zone`: 2026-11-23 UTC targeted check에서 둘 다 다시 읽어 확인 |
 | `openstack loadbalancer create` | `set_load_balancer` (action="create") | ✅ | 로드밸런서 생성. `admin_state_up` 기본값은 true. 2026-11-22 UTC targeted check: amphora 로드밸런서 하나가 586초(TCG) 만에 ACTIVE가 됨. `provider`, `flavor_id`, `availability_zone`은 확인하지 않음 |
 | `openstack loadbalancer delete` | `set_load_balancer` (action="delete") | ✅ | 로드밸런서 삭제. 2026-11-22 UTC targeted check: cascade 삭제가 수락되었고 로드밸런서가 없음을 확인. cascade 없는 삭제는 확인하지 않음 |
@@ -628,16 +640,16 @@ payload를 받거나 반환하지 않습니다. 사용자 인증서와 키는 MC
 
 | OpenStack CLI 명령 | MCP 도구 | Status | 비고 |
 |---------------------|---------|------|------|
-| `openstack secret list` | `get_secrets` | ✅ | 현재 프로젝트 시크릿의 메타데이터. `secret_type` 필터. `limit` 1-1000, `truncated` 표시. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 나열됨. `symmetric` 필터는 시크릿 1개를 반환했고 `limit=1`은 1개와 `truncated: true`를 반환함 |
+| `openstack secret list` | `get_secrets` | ✅ | 현재 프로젝트 시크릿의 메타데이터. `secret_type` 필터. `LIST_MAX_LIMIT`을 상한으로 하는 `limit`/`offset` 페이지 처리(이전에는 `limit` 1-1000과 `truncated`만 있어 다음 항목을 읽을 수 없었음. 2026-12-04, 단위 테스트만 거침). 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 나열됨. `symmetric` 필터는 시크릿 1개를 반환했고 `limit=1`은 1개와 `truncated: true`를 반환함(현재는 `has_next`로 보고) |
 | `openstack secret get` | `get_secrets` (`name`) | ✅ | 이름, ID, href로 지정. 메타데이터와 consumer만 반환. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 이름으로 조회됨 |
 | `openstack secret get --payload` / `--decrypt` | N/A | ❌ Not implemented | 의도적으로 제외: payload가 LLM에 전달되기 때문 |
 | `openstack secret store` (user payload) | N/A | ❌ Not implemented | 의도적으로 제외: payload가 LLM에 전달되기 때문. 사용자 인증서는 MCP 밖에서 등록 |
 | `openssl req -x509` + `openstack secret store` | `set_secret` (action="create_self_signed_tls") | ✅ | MCP 서버 안에서 키와 인증서를 생성해 암호 없는 PKCS#12 `opaque` 시크릿으로 저장. href, 공개 인증서, fingerprint만 반환하고 키는 반환하지 않음. 2026-11-15 targeted check: IP SAN을 가진 시크릿을 생성했고, 결과에는 href, 공개 인증서, fingerprint, 만료 시각만 있고 키나 payload는 없었음. |
 | `openstack secret delete` | `set_secret` (action="delete") | ✅ | 이름, ID, href로 지정. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 이름과 ID로 삭제됨. 모호한 이름은 거부됨 |
-| `openstack secret container list` / `show` | `get_secret_containers` | ✅ | 목록, 또는 이름, ID, href로 컨테이너 하나 조회. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 나열 및 조회됨 |
+| `openstack secret container list` / `show` | `get_secret_containers` | ✅ | 목록, 또는 이름, ID, href로 컨테이너 하나 조회. `limit`/`offset` 페이지 처리(이전에는 `offset` 없이 `limit` 1-1000. 2026-12-04, 단위 테스트만 거침). 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 나열 및 조회됨 |
 | `openstack secret container create` | `set_secret_container` (action="create") | ✅ | 이름, ID, href로 지정한 기존 시크릿으로 `generic`, `certificate`, `rsa` 생성. 2026-11-23 UTC targeted check(Barbican): 이름과 ID로 지정한 시크릿으로 `generic`, `certificate`, `rsa` 컨테이너를 만들고 다시 읽어 확인 |
 | `openstack secret container delete` | `set_secret_container` (action="delete") | ✅ | 시크릿은 유지됨. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 삭제되었고 시크릿은 남음 |
-| `openstack secret order list` / `get` | `get_secret_orders` | ✅ | 비대칭 주문의 `container_ref`를 포함한 주문 원본 데이터. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 두 주문이 `secret_ref` 또는 `container_ref`와 함께 ACTIVE로 나열 및 조회됨 |
+| `openstack secret order list` / `get` | `get_secret_orders` | ✅ | 비대칭 주문의 `container_ref`를 포함한 주문 원본 데이터. `limit`/`offset` 페이지 처리(이전에는 `offset` 없이 `limit` 1-1000. 2026-12-04, 단위 테스트만 거침). 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 두 주문이 `secret_ref` 또는 `container_ref`와 함께 ACTIVE로 나열 및 조회됨 |
 | `openstack secret order create` | `set_secret_order` (action="create") | ✅ | `key`(기본 aes 256 cbc) 또는 `asymmetric`(기본 rsa 2048). Barbican이 키 생성. 비동기. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): `key`와 `asymmetric` 주문이 ACTIVE가 됨 |
 | `openstack secret order delete` | `set_secret_order` (action="delete") | ✅ | 주문 기록을 삭제하며 생성된 시크릿이나 컨테이너는 남음. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 두 주문 모두 삭제됨 |
 | `openstack acl get` | `get_secret_acl` | ✅ | 시크릿 또는 컨테이너. 2026-11-23 UTC targeted check(Barbican, 단일 secret store): 시크릿과 컨테이너에서 조회됨 |
@@ -661,8 +673,8 @@ payload를 받거나 반환하지 않습니다. 사용자 인증서와 키는 MC
 | Resource monitoring | `get_resource_monitoring` | ✅ | 할당과 용량은 별도이며 실시간 사용률은 없음. Nova가 hypervisor 상세에서 빼는 용량(compute microversion 2.88부터)은 `null`이며 이유가 `capacity_error`에 담김(2026-11-23부터. 이전에는 이유 없는 `null`). 2026-11-23 UTC targeted check: 관리자로는 할당과 quota가 반환되었고 용량은 그 이유와 함께 `null`. `reader`로는 용량이 403 정책 오류와 함께 `null`이었고, identity 섹션이 403으로 실패했으며(`partial: true`), 할당과 quota는 반환됨 |
 | Service status | `get_service_status` | ✅ | Nova와 Cinder 서비스, Neutron agent, Heat engine(Heat 서비스 API)을 heartbeat와 함께 나열하고, Glance와 Heat API, 그리고 카탈로그에 있으면 Octavia, Barbican, Aodh, Gnocchi API를 probe함. probe 행에는 `check: api_probe`가 있고 host와 `updated_at`은 null, `checked_at`은 UTC. `summary.running_services`는 서비스 레코드만, `summary.api_probes`는 probe를 셈(2026-11-23부터. 이전에는 Glance와 Heat 행이 host "unknown"과 서버의 로컬 시각을 가졌고, heat-engine과 다른 서비스는 빠졌으며, 연결 실패 시 고정된 `nova-compute`와 `neutron-server` 행을 반환함). 2026-11-23 UTC targeted check: 관리자로는 모든 레코드와 probe 6개가 반환되었고, Glance API 컨테이너를 멈춘 동안에는 probe가 오류를 보고함. `reader`로는 Nova, Cinder, Heat engine 섹션이 403 행을, Barbican probe가 403을 반환했고, Neutron은 오류 없이 agent를 반환하지 않음(거부가 아니라 빈 목록) |
 | Cluster overview | `get_service_status` + `get_resource_monitoring` | ✅ | Service status와 Resource monitoring 행 참고. reader의 결과처럼 일부만 있는 데이터는 전체 상태를 증명하지 못함. 2026-11-23 UTC targeted check에서 관리자와 `reader`로 둘 다 실행 |
-| `gnocchi resource list/search/show/history` | `get_gnocchi_resources` | ✅ | 현재 프로젝트 리소스. list, 속성 필터, metric 맵을 포함한 show, history가 live로 통과 |
-| `gnocchi metric list/show` | `get_gnocchi_metrics` | ✅ | list, 리소스별 상세, 리소스 + 이름으로 show, metric UUID로 show가 live로 통과 |
+| `gnocchi resource list/search/show/history` | `get_gnocchi_resources` | ✅ | 현재 프로젝트 리소스. list, 속성 필터, metric 맵을 포함한 show, history가 live로 통과. `limit`의 상한은 `LIST_MAX_LIMIT`(이전에는 1-1000)이고, 목록은 `has_next`와 `next_marker`를 보고함(2026-12-04, 단위 테스트만 거침) |
+| `gnocchi metric list/show` | `get_gnocchi_metrics` | ✅ | list, 리소스별 상세, 리소스 + 이름으로 show, metric UUID로 show가 live로 통과. 프로젝트 목록은 모든 리소스 페이지를 읽고 metric을 `limit`/`offset`으로 나눠 반환함(이전에는 처음 1,000개 리소스만 읽음. 2026-12-04, 단위 테스트만 거침) |
 | `gnocchi measures show` | `get_gnocchi_measures` | ✅ | 리소스 + 이름, metric UUID 방식 모두 live로 통과. start, granularity, resample, refresh, 최근 N개 제한, `cpu`의 `rate:mean` 포함. `memory.usage`, 디스크, 네트워크 측정값을 읽음. 지원하지 않는 aggregation과 없는 metric은 실패를 반환 |
 | `gnocchi aggregates` | `get_gnocchi_aggregates` | ✅ | 현재 프로젝트 검색이 항상 적용됨. live 통과: 프로젝트 전체 `cpu` `rate:mean` 평균, `top`, `groupby="flavor_name"`, `memory.usage`/`memory` 비율 표현식. 테스트 프로젝트에 인스턴스가 하나뿐이어서 여러 리소스 간 순위는 단위 테스트만 함. 프로젝트 밖 소유의 metric UUID는 expression 모드에서 404를 반환. 모드를 섞거나 metric이 없으면 힌트와 함께 실패를 반환. 채워지지 않은 구간은 null로 반환 |
 | `gnocchi archive-policy/archive-policy-rule/resource-type list`, `gnocchi capabilities list`, `gnocchi status` | `get_gnocchi_service_info` | ✅ | 관리자 테스트 계정으로 다섯 섹션 모두 live로 반환됨. 거부된 섹션은 섹션별로 보고 |

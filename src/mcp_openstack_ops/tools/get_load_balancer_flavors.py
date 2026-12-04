@@ -8,16 +8,22 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_load_balancer_flavors() -> str:
+async def get_load_balancer_flavors(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get load balancer flavors.
     
+    Args:
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
+
     Returns:
         JSON string containing flavors information
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info("Getting load balancer flavors")
         
@@ -28,6 +34,7 @@ async def get_load_balancer_flavors() -> str:
             "result": result
         }
         
+        paginate_key(response["result"], 'flavors', limit, offset, drop=('flavor_count',))
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:

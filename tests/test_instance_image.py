@@ -128,4 +128,4 @@ def test_name_and_status_queries_share_image_resolution(conn):
     conn.compute.servers.return_value = [server]
     expected = {'id': 'image-a', 'name': 'ubuntu-24-04'}
     assert compute.get_instance_by_name('vm')['image'] == expected
-    assert compute.get_instances_by_status('ACTIVE')[0]['image'] == expected
+    assert compute.get_instances_by_status('ACTIVE')['instances'][0]['image'] == expected

@@ -12,6 +12,7 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, PAGE_FIELD_NAMES, page_bounds
 from ..services.compute import search_instances as _search_instances
 
 
@@ -19,7 +20,7 @@ from ..services.compute import search_instances as _search_instances
 async def search_instances(
     search_term: str, 
     search_in: str = "name",
-    limit: int = 50,
+    limit: int = DEFAULT_PAGE_LIMIT,
     offset: int = 0,
     case_sensitive: bool = False,
     all_projects: bool = False
@@ -36,8 +37,8 @@ async def search_instances(
     Args:
         search_term: Term to search for (supports partial matching)
         search_in: Field to search in ('name', 'status', 'host', 'flavor', 'image', 'availability_zone', 'all')
-        limit: Maximum number of matching instances to return (default: 50; capped by the server LIST_MAX_LIMIT setting, default 100)
-        offset: Number of matching instances to skip for pagination (default: 0)
+        limit: Most matching instances to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Matches to skip; pass next_offset from the previous page
         case_sensitive: If True, performs case-sensitive search (default: False)
         all_projects: If True, include every project the credential's OpenStack
             policy allows (like 'openstack server list --all-projects'). Requires
@@ -45,8 +46,10 @@ async def search_instances(
             request is reported as an error, never as current-project results.
         
     Returns:
-        List of matching instances with detailed information and pagination metadata
+        One page of matching instances (matching_instances) with the page
+        fields count, total_count, limit, offset, has_next and next_offset
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info(f"Searching instances for '{search_term}' in '{search_in}' with limit {limit}, offset {offset}")
         
@@ -61,40 +64,16 @@ async def search_instances(
             include_inactive=True  # 모든 인스턴스를 검색하기 위해
         ))
         
-        # Handle both old return format (list) and new return format (dict)
-        if isinstance(search_result, list):
-            instances = search_result
-            search_info = {
-                'search_term': search_term,
-                'search_in': search_in,
-                'case_sensitive': case_sensitive,
-                'matches_found': len(instances)
-            }
-            pagination_info = {'limit': limit, 'offset': offset, 'has_more': False}
-            performance_info = {}
-        elif isinstance(search_result, dict):
-            instances = search_result.get('instances', [])
-            search_info = search_result.get('search_info', {})
-            pagination_info = search_result.get('pagination', {})
-            performance_info = search_result.get('performance', {})
-        else:
-            # Fallback for unexpected format
-            instances = []
-            search_info = {'search_term': search_term, 'matches_found': 0}
-            pagination_info = {'limit': limit, 'offset': offset, 'has_more': False}
-            performance_info = {}
-        
+        search_info = dict(search_result.get('search_info', {}))
         search_info.update(search_term=search_term, search_in=search_in,
                            case_sensitive=case_sensitive)
         result = {
             "timestamp": datetime.now().isoformat(),
             "search_info": search_info,
-            "pagination": pagination_info,
-            "instances_found": len(instances),
-            "matching_instances": instances,
-            "performance": performance_info
+            "matching_instances": search_result.get('instances', []),
+            **{name: search_result.get(name) for name in PAGE_FIELD_NAMES},
         }
-        if all_projects and isinstance(search_result, dict):
+        if all_projects:
             result["scope"] = search_result.get("scope")
         
         return json.dumps(result, indent=2, ensure_ascii=False)

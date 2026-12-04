@@ -80,10 +80,15 @@ def test_secret_list_pages_and_drops_payload(conn):
 
     assert result['success'] is True, result
     assert [s['name'] for s in result['secrets']] == ['a', 'b']
-    assert result['truncated'] is True
+    assert (result['total_count'], result['has_next'], result['next_offset']) == (3, True, 2)
     assert result['secrets'][0]['id'] == SECRET_ID
     assert 'TOP-SECRET' not in json.dumps(result)
     assert all('payload' not in s for s in result['secrets'])
+
+    rest = key_manager.get_secrets(limit=2, offset=2)
+
+    assert [s['name'] for s in rest['secrets']] == ['c']
+    assert (rest['has_next'], rest['next_offset']) == (False, None)
 
 
 def test_secret_show_by_name_reads_metadata_and_consumers(conn):

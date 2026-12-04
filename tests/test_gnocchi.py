@@ -54,10 +54,18 @@ def test_invalid_filters_fail_without_search(client, filters):
 
 
 @pytest.mark.parametrize("limit", [0, 1001])
-def test_limit_bounds_are_enforced(client, limit):
-    assert not gnocchi.get_gnocchi_resources(limit=limit)["success"]
+def test_measure_limit_bounds_are_enforced(client, limit):
     assert not gnocchi.get_gnocchi_measures("cpu", "res-a", limit=limit)["success"]
     client.factory.assert_not_called()
+
+
+@pytest.mark.parametrize("limit, expected", [(0, 1), (1001, 100)])
+def test_resource_limit_follows_list_max_limit(client, monkeypatch, limit, expected):
+    monkeypatch.delenv("LIST_MAX_LIMIT", raising=False)
+    client.resource.search.return_value = []
+    result = gnocchi.get_gnocchi_resources(limit=limit)
+    assert result["limit"] == expected
+    assert client.resource.search.call_args.kwargs["limit"] == expected
 
 
 def test_resource_in_other_project_is_rejected(client):
@@ -71,7 +79,7 @@ def test_resource_history_after_ownership_check(client):
     result = gnocchi.get_gnocchi_resources("instance", "res-a", history=True)
     assert result["count"] == 2
     client.resource.history.assert_called_once_with(
-        "instance", "res-a", details=True, limit=100, marker=None)
+        "instance", "res-a", details=True, limit=50, marker=None)
 
 
 def test_metrics_for_resource_are_detailed(client):
@@ -84,7 +92,16 @@ def test_metric_listing_flattens_project_resources(client):
     client.resource.search.return_value = [OWN]
     result = gnocchi.get_gnocchi_metrics(limit=1)
     assert result["metrics"][0]["name"] == "cpu"
-    assert result["total"] == 2 and result["truncated"]
+    assert result["total_count"] == 2 and result["has_next"]
+    assert gnocchi.get_gnocchi_metrics(limit=1, offset=1)["metrics"][0]["name"] == "memory.usage"
+
+
+def test_metric_listing_reads_every_resource_page(client):
+    pages = [[dict(OWN, id=f"res-{i}") for i in range(gnocchi.MAX_LIMIT)], [OWN]]
+    client.resource.search.side_effect = lambda **kw: pages[0 if kw["marker"] is None else 1]
+    result = gnocchi.get_gnocchi_metrics(limit=5)
+    assert result["total_count"] == 2 * (gnocchi.MAX_LIMIT + 1)
+    assert client.resource.search.call_args.kwargs["marker"] == f"res-{gnocchi.MAX_LIMIT - 1}"
 
 
 @pytest.mark.parametrize("found, ok", [

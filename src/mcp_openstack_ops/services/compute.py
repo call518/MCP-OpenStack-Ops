@@ -8,16 +8,21 @@ server events, and other compute-related components.
 import logging
 from typing import Any
 
+from ..paging import page_bounds, page_fields
+
 # Configure logging
 logger = logging.getLogger(__name__)
 
 
 def _get_server_image(conn: Any, server: Any, *,
-                      check_ownership: bool = True) -> dict[str, str]:
+                      check_ownership: bool = True,
+                      image_names: dict[str, str | None] | None = None) -> dict[str, str]:
     """Resolve image references, including volume-backed instance provenance.
 
     ``check_ownership`` is False for cross-project reads, where the boot volume
-    belongs to the server's project rather than the caller's.
+    belongs to the server's project rather than the caller's. ``image_names``
+    caches Glance names by image ID across the servers of one listing, so each
+    image is read once.
     """
     from ..connection import validate_resource_ownership
 
@@ -55,11 +60,15 @@ def _get_server_image(conn: Any, server: Any, *,
         if not image_id:
             return info
         info = {'id': image_id, 'name': candidates[0].get('image_name') or 'unknown'}
-    try:
-        image = conn.image.get_image(image_id)
-        info['name'] = getattr(image, 'name', None) or info['name']
-    except Exception as error:
-        logger.warning("Could not get image details for %s: %s", image_id, error)
+    if image_names is None:
+        image_names = {}
+    if image_id not in image_names:
+        try:
+            image_names[image_id] = getattr(conn.image.get_image(image_id), 'name', None)
+        except Exception as error:
+            logger.warning("Could not get image details for %s: %s", image_id, error)
+            image_names[image_id] = None
+    info['name'] = image_names[image_id] or info['name']
     return info
 
 
@@ -127,7 +136,9 @@ def get_instance_details(
         limit: Maximum number of instances to return (default: 50; capped by
             the LIST_MAX_LIMIT setting)
         offset: Number of instances to skip for pagination (default: 0)
-        include_all: If True, return all instances ignoring limit (default: False)
+        include_all: Return every match as one page, ignoring limit. For
+            internal callers that need the whole set (search, filter-based
+            set_instance, lookups by name); tools page with limit/offset.
         all_projects: List instances of every project the credential's
             OpenStack policy allows (requires ALLOW_CROSS_PROJECT_READ=true)
     
@@ -149,11 +160,7 @@ def get_instance_details(
             require_cross_project_read()
         conn = get_openstack_connection()
         
-        # Validate and sanitize inputs
-        from ..settings import list_max_limit
-        limit = min(limit, list_max_limit())
-        limit = max(limit, 1)
-        offset = max(offset, 0)
+        limit, offset = page_bounds(limit, offset)
         
         instances = []
         
@@ -208,6 +215,7 @@ def get_instance_details(
             paginated_servers = all_servers[offset:offset + limit]
         
         flavor_cache: dict[str, Any] = {}
+        image_names: dict[str, str | None] = {}
         for server in paginated_servers:
             try:
                 flavor_info = _server_flavor_info(conn, server, flavor_cache)
@@ -215,7 +223,8 @@ def get_instance_details(
                 # Get server image details
                 if enrich_images:
                     image_info = _get_server_image(
-                        conn, server, check_ownership=not all_projects)
+                        conn, server, check_ownership=not all_projects,
+                        image_names=image_names)
                 else:
                     reference = getattr(server, "image", None)
                     image_id = (reference.get("id") if isinstance(reference, dict)
@@ -305,22 +314,11 @@ def get_instance_details(
                     'error': f'Failed to get details: {e!s}'
                 })
         
-        # Pagination metadata
-        has_next = (offset + limit) < total_count
-        has_prev = offset > 0
-        next_offset = offset + limit if has_next else None
-        prev_offset = max(0, offset - limit) if has_prev else None
-        
+        # include_all (internal callers only) returns every match as one page.
         result = {
             'instances': instances,
-            'count': len(instances),
-            'total_count': total_count,
-            'limit': limit,
-            'offset': offset,
-            'has_next': has_next,
-            'has_prev': has_prev,
-            'next_offset': next_offset,
-            'prev_offset': prev_offset
+            **(page_fields(total_count, max(total_count, 1), 0) if include_all
+               else page_fields(total_count, limit, offset)),
         }
         
         if instance_names:
@@ -414,16 +412,16 @@ def search_instances(
         include_inactive: Include non-active instances
         offset: Number of matches to skip
         case_sensitive: Match the original case when True
-        with_pagination: Include page metadata for MCP callers
+        with_pagination: Return a dict with the standard page fields
+            (count, total_count, limit, offset, has_next, next_offset)
         all_projects: Search instances of every project the credential's
             OpenStack policy allows (requires ALLOW_CROSS_PROJECT_READ=true)
-        
+
     Returns:
-        Matching instances, optionally with pagination metadata
+        One page of matching instances, optionally with its page fields
     """
     # Read before the try block: its handler hides the cause of any error.
-    from ..settings import list_max_limit
-    max_limit = list_max_limit()
+    limit, offset = page_bounds(limit, offset)
     try:
         # Import here to avoid circular imports
         from ..connection import get_openstack_connection, require_cross_project_read
@@ -443,7 +441,6 @@ def search_instances(
                              for field in search_fields]
         needs_images = bool(search_term and 'image_name' in search_fields)
         matching_instances = []
-        limit = max(1, min(limit, max_limit))
         all_instances_result = get_instance_details(
             include_all=True,
             enrich_images=needs_images,
@@ -454,8 +451,7 @@ def search_instances(
         if all_instances_result.get('success') is False:
             raise RuntimeError('OpenStack instance search failed')
         all_instances = all_instances_result.get('instances', [])
-        
-        offset = max(0, offset)
+
         needle = search_term if case_sensitive else search_term.lower()
 
         def matches(value):
@@ -494,11 +490,10 @@ def search_instances(
             
             if match_found:
                 matching_instances.append(instance)
-                
-            if len(matching_instances) >= offset + limit + int(with_pagination):
-                break
-        
-        has_more = len(matching_instances) > offset + limit
+
+        # Every match is counted so total_count is exact; details are read
+        # for one page only.
+        total_matches = len(matching_instances)
         matching_instances = matching_instances[offset:offset + limit]
         if matching_instances and not needs_images:
             details = get_instance_details(
@@ -517,11 +512,8 @@ def search_instances(
                     'search_term': search_term,
                     'search_in': ','.join(search_fields),
                     'case_sensitive': case_sensitive,
-                    'matches_found': len(matching_instances),
                 },
-                'pagination': {
-                    'limit': limit, 'offset': offset, 'has_more': has_more,
-                },
+                **page_fields(total_matches, limit, offset),
             }
             if all_projects:
                 page['scope'] = all_instances_result.get('scope')
@@ -560,44 +552,45 @@ def find_server_by_name_or_id(name_or_id: str) -> Any | None:
 
 
 def get_instances_by_status(
-    status: str, *, enrich_images: bool = True, all_projects: bool = False
-) -> list[dict[str, Any]]:
+    status: str, *, limit: int = 50, offset: int = 0, enrich_images: bool = True,
+    all_projects: bool = False,
+) -> dict[str, Any]:
     """
-    Get instances filtered by status.
-    
+    Get one page of instances filtered by status.
+
     Args:
         status: Status to filter by (ACTIVE, SHUTOFF, ERROR, etc.)
+        limit: Most instances to return (capped by LIST_MAX_LIMIT)
+        offset: Instances to skip
         all_projects: Include instances of every project the credential's
             OpenStack policy allows (requires ALLOW_CROSS_PROJECT_READ=true)
-        
+
     Returns:
-        List of instances with matching status
+        The page from get_instance_details: instances, the standard page
+        fields and, with all_projects, scope. Images are resolved for this
+        page only.
 
     Raises:
-        ValueError: if ``status`` is not a Nova server status.
+        ValueError: if ``status`` is not a Nova server status or
+            LIST_MAX_LIMIT is invalid.
     """
     if str(status or '').strip().upper() not in NOVA_SERVER_STATUSES:
         raise ValueError(
             f'Invalid instance status "{status}". Valid statuses: '
             + ', '.join(sorted(NOVA_SERVER_STATUSES))
         )
+    limit, offset = page_bounds(limit, offset)
     status = status.strip()
     try:
         result = get_instance_details(
-            include_all=True, enrich_images=enrich_images, status_filter=status,
-            all_projects=all_projects,
+            limit=limit, offset=offset, enrich_images=enrich_images,
+            status_filter=status, all_projects=all_projects,
         )
         _raise_cross_project_failure(result)
         if result.get('success') is False:
             raise RuntimeError('OpenStack instance status query failed')
-        instances = result.get('instances', [])
-        
-        status_lower = status.lower()
-        return [
-            instance for instance in instances 
-            if instance.get('status', '').lower() == status_lower
-        ]
-        
+        return result
+
     except Exception as e:
         from ..connection import CrossProjectReadError
         if isinstance(e, CrossProjectReadError):

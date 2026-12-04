@@ -7,17 +7,20 @@ from functools import partial
 from anyio import to_thread
 from fastmcp.exceptions import ToolError
 
-from ..connection import CrossProjectReadError, cross_project_items_scope
+from ..connection import CrossProjectReadError
 from ..functions import get_instances_by_status as _get_instances_by_status
 from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, PAGE_FIELD_NAMES, page_bounds
 from ..services.compute import NOVA_SERVER_STATUSES
 
 
 @mcp.tool()
-async def get_instances_by_status(status: str, all_projects: bool = False) -> str:
+async def get_instances_by_status(status: str, all_projects: bool = False,
+                                  limit: int = DEFAULT_PAGE_LIMIT,
+                                  offset: int = 0) -> str:
     """
     Get instances filtered by status.
     
@@ -31,11 +34,16 @@ async def get_instances_by_status(status: str, all_projects: bool = False) -> st
             policy allows (like 'openstack server list --status --all-projects'). Requires
             ALLOW_CROSS_PROJECT_READ=true on the server; a disabled or denied
             request is reported as an error, never as current-project results.
-        
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
+
     Returns:
-        List of instances with the specified status. An invalid status or a
-        failed query raises a ToolError (an MCP error result)
+        One page of instances with the specified status, with the page fields
+        count, total_count, limit, offset, has_next and next_offset. An
+        invalid status or a failed query raises a ToolError (an MCP error
+        result)
     """
+    limit, offset = page_bounds(limit, offset)
     normalized = str(status or '').strip().upper()
     if normalized not in NOVA_SERVER_STATUSES:
         raise ToolError(
@@ -45,18 +53,19 @@ async def get_instances_by_status(status: str, all_projects: bool = False) -> st
     try:
         logger.info(f"Getting instances with status: {normalized}")
         
-        instances = await to_thread.run_sync(partial(
-            _get_instances_by_status, normalized, all_projects=all_projects))
-        
+        page = await to_thread.run_sync(partial(
+            _get_instances_by_status, normalized, limit=limit, offset=offset,
+            all_projects=all_projects))
+
         result = {
             "timestamp": datetime.now().isoformat(),
             "status_filter": normalized,
-            "instances_found": len(instances),
-            "instances": instances
+            "instances": page.get('instances', []),
+            **{name: page.get(name) for name in PAGE_FIELD_NAMES},
         }
         if all_projects:
-            result["scope"] = await to_thread.run_sync(
-                partial(cross_project_items_scope, instances))
+            # Counted over every matching instance, not only this page.
+            result["scope"] = page.get("scope")
         
         return json.dumps(result, indent=2, ensure_ascii=False)
         

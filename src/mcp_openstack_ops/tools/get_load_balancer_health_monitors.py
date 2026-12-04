@@ -7,10 +7,11 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_load_balancer_health_monitors(pool_name_or_id: str = "") -> str:
+async def get_load_balancer_health_monitors(pool_name_or_id: str = "", limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get health monitors, optionally filtered by pool.
 
@@ -28,10 +29,13 @@ async def get_load_balancer_health_monitors(pool_name_or_id: str = "") -> str:
 
     Args:
         pool_name_or_id: Optional pool name or ID to filter monitors (empty for all)
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
         
     Returns:
         JSON string containing health monitor details
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         from ..functions import get_load_balancer_health_monitors
         
@@ -43,6 +47,7 @@ async def get_load_balancer_health_monitors(pool_name_or_id: str = "") -> str:
             "result": result
         }
         
+        paginate_key(response["result"], 'health_monitors', limit, offset, drop=('monitor_count',))
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:

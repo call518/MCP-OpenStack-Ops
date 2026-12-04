@@ -8,10 +8,11 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_service_status() -> str:
+async def get_service_status(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Report OpenStack service state from service APIs, plus API probes.
 
@@ -29,9 +30,14 @@ async def get_service_status() -> str:
 
     Use when user requests service status, API status, health checks, or service troubleshooting.
     
+    Args:
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
+
     Returns:
         Service status information in JSON format with service details and health summary.
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info("Fetching OpenStack service status")
         services = _get_service_status()
@@ -57,6 +63,7 @@ async def get_service_status() -> str:
             }
         }
         
+        paginate_key(result, 'service_status', limit, offset, drop=())
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except Exception as e:

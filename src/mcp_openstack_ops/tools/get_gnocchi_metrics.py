@@ -4,6 +4,7 @@ import json
 
 from ..functions import get_gnocchi_metrics as _get_gnocchi_metrics
 from ..mcp_main import mcp
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds
 
 
 @mcp.tool()
@@ -11,7 +12,8 @@ async def get_gnocchi_metrics(
     resource_id: str = "",
     metric: str = "",
     resource_type: str = "generic",
-    limit: int = 100,
+    limit: int = DEFAULT_PAGE_LIMIT,
+    offset: int = 0,
 ) -> str:
     """
     List or show current-project Gnocchi metrics.
@@ -28,16 +30,19 @@ async def get_gnocchi_metrics(
         metric: Metric UUID, or a metric name such as cpu or memory.usage when
             resource_id is also given
         resource_type: Gnocchi resource type used for listing (default generic)
-        limit: Maximum metrics to return (1-1000, default 100)
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
 
     Requires a metric endpoint in the Keystone catalog. Results are limited to
     the current project. Missing services or denied calls return failure.
 
     Returns:
-        JSON string with metric details or a metric list.
+        JSON string with metric details, or one page of metrics with the page
+        fields count, total_count, limit, offset, has_next and next_offset.
     """
+    limit, offset = page_bounds(limit, offset)
     result = _get_gnocchi_metrics(
         resource_id=resource_id or None, metric=metric or None,
-        resource_type=resource_type, limit=limit,
+        resource_type=resource_type, limit=limit, offset=offset,
     )
     return json.dumps(result, indent=2, ensure_ascii=False, default=str)

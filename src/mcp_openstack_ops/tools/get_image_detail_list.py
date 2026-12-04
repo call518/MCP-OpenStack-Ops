@@ -9,10 +9,11 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_image_detail_list(image_name: str = "", all_projects: bool = False) -> str:
+async def get_image_detail_list(image_name: str = "", all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get detailed list of all images with comprehensive metadata.
 
@@ -32,11 +33,14 @@ async def get_image_detail_list(image_name: str = "", all_projects: bool = False
             list' as an administrator); rows carry project_id and project_name.
             Requires ALLOW_CROSS_PROJECT_READ=true on the server. Public images
             are visible to everyone, so check scope.warning.
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
 
     Returns:
         Comprehensive image list in JSON format with detailed metadata,
         properties, tags, visibility, protected, owner and status information.
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info("Fetching detailed image list")
         # The default call keeps its original arguments.
@@ -58,6 +62,7 @@ async def get_image_detail_list(image_name: str = "", all_projects: bool = False
         if all_projects:
             response["scope"] = shared_items_scope(images)
 
+        paginate_key(response, 'images', limit, offset, drop=('count',))
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:

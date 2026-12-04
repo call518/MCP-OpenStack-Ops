@@ -8,10 +8,11 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_load_balancer_listeners(lb_name_or_id: str) -> str:
+async def get_load_balancer_listeners(lb_name_or_id: str, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get listeners for a specific OpenStack load balancer.
     
@@ -29,10 +30,13 @@ async def get_load_balancer_listeners(lb_name_or_id: str) -> str:
     
     Args:
         lb_name_or_id: Load balancer name or ID
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
         
     Returns:
         JSON string containing listener details for the load balancer
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info(f"Getting listeners for load balancer: {lb_name_or_id}")
         result = _get_load_balancer_listeners(lb_name_or_id)
@@ -42,6 +46,7 @@ async def get_load_balancer_listeners(lb_name_or_id: str) -> str:
             "result": result
         }
         
+        paginate_key(response["result"], 'listeners', limit, offset, drop=('listener_count',))
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except Exception as e:

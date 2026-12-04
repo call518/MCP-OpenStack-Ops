@@ -11,10 +11,11 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_routers(all_projects: bool = False) -> str:
+async def get_routers(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get list of routers with their configuration.
 
@@ -30,12 +31,15 @@ async def get_routers(all_projects: bool = False) -> str:
             in any project (like 'openstack router list' as an administrator).
             Requires ALLOW_CROSS_PROJECT_READ=true on the server. Neutron
             returns only what the credential may see, so check scope.warning.
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
 
     Returns:
         List of routers with detailed configuration in JSON format. When the
         interface lookup fails, interfaces and interface_count are null and
         interfaces_error gives the reason.
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info("Fetching routers")
         routers = _get_routers(all_projects=all_projects)
@@ -46,6 +50,7 @@ async def get_routers(all_projects: bool = False) -> str:
         }
         if all_projects:
             result["scope"] = shared_items_scope(routers)
+        paginate_key(result, 'routers', limit, offset, drop=('total_routers',))
         return json.dumps(result, indent=2, ensure_ascii=False)
     except CrossProjectReadError as error:
         raise ToolError(f"OpenStack query failed: get_routers - {error}") from None

@@ -1333,3 +1333,24 @@ an earlier full summary.
   with no errors or warnings. ruff reports no findings in the changed files.
   The rejection path was not exercised against a live cloud (⚠️ Live
   unverified).
+- **Local unit tests after paging every list tool (2026-12-04; uncommitted
+  working tree based on `fb45885`):** 1225/1225 (100%) with
+  `uv run --locked --extra dev python -m pytest -q tests`, no failures or skipped
+  tests (1050/1050 before); `test_project_isolation.py` 1/1. All 72 read tools
+  are classified: 54 return one page with `limit`/`offset`, capped by
+  `LIST_MAX_LIMIT`, and report `count`, `total_count`, `limit`, `offset`,
+  `has_next` and `next_offset`; 2 (`get_compute_agents`,
+  `get_availability_zones`) report them per list under `pagination`;
+  `get_gnocchi_resources` keeps marker paging with the same cap; 15 do not return
+  a list of resources. `include_all` was removed from `get_instance_details` and
+  `get_load_balancer_list`. Per-item lookups removed: instance images are read
+  for the page only and once per image, router interface ports, network subnets
+  and floating IP pool subnets and floating IPs are listed once, and load
+  balancer pool members are read for the page's pools only. The 172 cases of
+  the new `tests/test_large_listings.py` check, against a simulated cloud with
+  1,200 resources per listing, the page size and fields, an `offset` walk that
+  returns every item once, and, for the 48 SDK-backed list tools, API calls per
+  method that do not grow from 30 to 1,200 resources. Eight existing test files
+  were updated for the new fields and call shapes. ruff reports no findings in
+  the changed files. Paging was not exercised against a live cloud (⚠️ Live
+  unverified).

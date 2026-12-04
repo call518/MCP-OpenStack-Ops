@@ -104,7 +104,7 @@ OpenStack permissions; see the [cross-project reads guide](cross-project-guide.m
 
 **Tools used:** `get_project_details(all_projects=true)`, `get_instance_details(all_projects=true)`, `get_instances_by_status(all_projects=true)`, `search_instances(all_projects=true)`, `get_volume_list(all_projects=true)`, `get_volume_snapshots(all_projects=true)`, `get_network_details(all_projects=true)`, `get_routers(all_projects=true)`, `get_security_groups(all_projects=true)`, `get_floating_ips(all_projects=true)`, `get_volume_backups(all_projects=true)`, `get_volume_groups(all_projects=true)`, `get_server_groups(all_projects=true)`, `get_image_detail_list(all_projects=true)`, `get_heat_stacks(all_projects=true)`, `get_load_balancer_list(all_projects=true)`
 
-**Flow:** Pass `all_projects=true` only when the user asks about all or other projects. Group rows by `project_name` (fall back to `project_id`), and for `get_instance_details` use `include_all=true` or pagination so no project is cut off. Report `scope.projects_in_result`; when `scope.warning` is present, say the result may cover only the current project. A "Cross-project reads are disabled" error means the operator has not set `ALLOW_CROSS_PROJECT_READ=true`; a policy-denial error means the credential lacks permission. Never retry such a request without `all_projects` and present it as cloud-wide. For one project's resource counts, call `get_project_details` with that project's name or ID and `all_projects=true`; if the name matches several projects, retry with the ID.
+**Flow:** Pass `all_projects=true` only when the user asks about all or other projects. Group rows by `project_name` (fall back to `project_id`), and when a page reports `has_next: true`, read the next pages with `offset=next_offset` so no project is cut off. Report `scope.projects_in_result`; when `scope.warning` is present, say the result may cover only the current project. A "Cross-project reads are disabled" error means the operator has not set `ALLOW_CROSS_PROJECT_READ=true`; a policy-denial error means the credential lacks permission. Never retry such a request without `all_projects` and present it as cloud-wide. For one project's resource counts, call `get_project_details` with that project's name or ID and `all_projects=true`; if the name matches several projects, retry with the ID.
 
 ### 🖼️ Image operations
 
@@ -433,20 +433,27 @@ also available.
 
 ## Large projects and pagination
 
-Instance listings are paginated so that large projects do not return thousands
-of instances at once:
+Every list tool returns one page, so large projects never return thousands of
+items at once:
 
-- `get_instance_details` returns 50 instances per request by default, at most the server's `LIST_MAX_LIMIT` (default 100)
-- `limit` and `offset` page through the results
-- `include_all=True` ignores the limit; use it with caution in large projects
+- A page holds 50 items by default and at most the server's `LIST_MAX_LIMIT`
+  (default 100). `get_instance` and `get_instance_details` with
+  `all_instances=true` and no `limit` use `LIST_MAX_LIMIT`.
+- Each page reports `count`, `total_count`, `limit`, `offset`, `has_next` and
+  `next_offset`. `get_compute_agents` and `get_availability_zones` report them
+  per list under `pagination`; `get_gnocchi_resources` pages with `marker` and
+  `next_marker`.
+- When `has_next` is true, the page is partial: `total_count` is the total, not
+  `count`. Pass `offset=next_offset` for the next page.
+- Nothing returns every item in one call; there is no `include_all`.
 
 ```bash
 # Browse a large project page by page
 get_instance_details(limit=50, offset=0)     # First 50 instances
 get_instance_details(limit=50, offset=50)    # Next 50 instances
 
-# All instances (use with caution)
-get_instance_details(include_all=True)
+# Any list tool pages the same way
+get_volume_list(limit=100, offset=100)       # Volumes 101-200
 
 # Search with pagination
 search_instances("web", "name", limit=20, offset=0, case_sensitive=False)

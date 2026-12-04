@@ -8,10 +8,11 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_volume_types() -> str:
+async def get_volume_types(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get list of volume types with their specifications.
     
@@ -23,9 +24,14 @@ async def get_volume_types() -> str:
     
     Use when user requests volume type information, storage backend queries, or volume creation planning.
     
+    Args:
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
+
     Returns:
         List of volume types with detailed specifications in JSON format.
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info("Fetching volume types")
         volume_types = _get_volume_types()
@@ -36,6 +42,7 @@ async def get_volume_types() -> str:
             "volume_types": volume_types
         }
         
+        paginate_key(result, 'volume_types', limit, offset, drop=('total_volume_types',))
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except Exception as e:

@@ -68,6 +68,10 @@ def get_network_details(network_name: str = "all", all_projects: bool = False) -
         networks = []
         
         if network_name.lower() == "all":
+            # One subnet listing grouped by network instead of one per network.
+            subnets_by_network: dict[str, list[Any]] = {}
+            for subnet in conn.network.subnets():
+                subnets_by_network.setdefault(getattr(subnet, 'network_id', None), []).append(subnet)
             for network in conn.network.networks():
                 # Get project ID first
                 network_project = getattr(network, 'project_id', None) or getattr(network, 'tenant_id', None)
@@ -80,7 +84,7 @@ def get_network_details(network_name: str = "all", all_projects: bool = False) -
 
                     # Get subnets for this network with project validation
                     subnets = []
-                    for subnet in conn.network.subnets(network_id=network.id):
+                    for subnet in subnets_by_network.get(network.id, []):
                         # Enhanced validation using utility functions
                         if (getattr(subnet, 'network_id', None) == network.id
                                 and (all_projects
@@ -811,29 +815,35 @@ def get_floating_ip_pools() -> list[dict[str, Any]]:
         from ..connection import get_openstack_connection
         conn = get_openstack_connection()
         pools = []
-        
+        # Subnets and floating IPs are listed once and grouped by network,
+        # not listed again for every external network.
+        subnets_by_network: dict[str, list[Any]] | None = None
+        used_by_network: dict[str, int] = {}
+
         for network in conn.network.networks():
             if getattr(network, 'is_router_external', False):
+                if subnets_by_network is None:
+                    subnets_by_network = {}
+                    for subnet in conn.network.subnets():
+                        subnets_by_network.setdefault(
+                            getattr(subnet, 'network_id', None), []).append(subnet)
+                    for fip in conn.network.ips():
+                        key = getattr(fip, 'floating_network_id', None)
+                        used_by_network[key] = used_by_network.get(key, 0) + 1
                 # Count available and used floating IPs
-                used_ips = 0
+                used_ips = used_by_network.get(network.id, 0)
                 total_ips = 0
-                
-                for subnet in conn.network.subnets():
-                    if getattr(subnet, 'network_id', None) == network.id:
-                        # Calculate total IPs from allocation pools
-                        allocation_pools = getattr(subnet, 'allocation_pools', [])
-                        for pool in allocation_pools:
-                            start = ip_address(pool['start'])
-                            end = ip_address(pool['end'])
-                            if start.version != end.version or end < start:
-                                raise ValueError("Invalid allocation pool range")
-                            total_ips += int(end) - int(start) + 1
-                
-                # Count used floating IPs
-                for fip in conn.network.ips():
-                    if getattr(fip, 'floating_network_id', None) == network.id:
-                        used_ips += 1
-                
+
+                for subnet in subnets_by_network.get(network.id, []):
+                    # Calculate total IPs from allocation pools
+                    allocation_pools = getattr(subnet, 'allocation_pools', [])
+                    for pool in allocation_pools:
+                        start = ip_address(pool['start'])
+                        end = ip_address(pool['end'])
+                        if start.version != end.version or end < start:
+                            raise ValueError("Invalid allocation pool range")
+                        total_ips += int(end) - int(start) + 1
+
                 pools.append({
                     'id': network.id,
                     'name': getattr(network, 'name', 'unnamed'),
@@ -1108,26 +1118,34 @@ def get_routers(all_projects: bool = False) -> list[dict[str, Any]]:
         conn = get_openstack_connection()
         current_project_id = conn.current_project_id
         routers = []
+        # Router interfaces come from one port listing grouped by router,
+        # read once for all routers instead of once per router.
+        ports_by_router: dict[str, list[Any]] | None = None
+        ports_error = None
 
         for router in conn.network.routers():
             # Filter by current project
             router_project_id = getattr(router, 'project_id', None) or getattr(router, 'tenant_id', None)
             if all_projects or router_project_id == current_project_id:
-                # Get router interfaces (ports)
+                if ports_by_router is None and ports_error is None:
+                    try:
+                        ports_by_router = {}
+                        for port in conn.network.ports():
+                            if (getattr(port, 'device_owner', None) or '').startswith(
+                                    'network:router_interface'):
+                                ports_by_router.setdefault(
+                                    getattr(port, 'device_id', ''), []).append(port)
+                    except Exception as e:
+                        logger.warning(f"Failed to get router interfaces: {e}")
+                        ports_by_router, ports_error = None, str(e)
                 interfaces = []
-                interfaces_error = None
-                try:
-                    for port in conn.network.ports():
-                        if getattr(port, 'device_id', '') == router.id and \
-                           getattr(port, 'device_owner', '').startswith('network:router_interface'):
-                            interfaces.append({
-                                'port_id': port.id,
-                                'subnet_id': getattr(port, 'fixed_ips', [{}])[0].get('subnet_id', 'unknown') if getattr(port, 'fixed_ips', []) else 'unknown',
-                                'ip_address': getattr(port, 'fixed_ips', [{}])[0].get('ip_address', 'unknown') if getattr(port, 'fixed_ips', []) else 'unknown'
-                            })
-                except Exception as e:
-                    logger.warning(f"Failed to get router interfaces for {router.id}: {e}")
-                    interfaces_error = str(e)
+                interfaces_error = ports_error
+                for port in (ports_by_router or {}).get(router.id, []):
+                    interfaces.append({
+                        'port_id': port.id,
+                        'subnet_id': getattr(port, 'fixed_ips', [{}])[0].get('subnet_id', 'unknown') if getattr(port, 'fixed_ips', []) else 'unknown',
+                        'ip_address': getattr(port, 'fixed_ips', [{}])[0].get('ip_address', 'unknown') if getattr(port, 'fixed_ips', []) else 'unknown'
+                    })
 
                 router_info = {
                     'id': router.id,

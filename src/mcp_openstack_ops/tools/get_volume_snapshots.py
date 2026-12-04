@@ -11,11 +11,12 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 from ..services.storage import CINDER_UNAVAILABLE
 
 
 @mcp.tool()
-async def get_volume_snapshots(all_projects: bool = False) -> str:
+async def get_volume_snapshots(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get list of volume snapshots.
     
@@ -32,10 +33,13 @@ async def get_volume_snapshots(all_projects: bool = False) -> str:
             policy allows (like 'openstack volume snapshot list --all-projects').
             Requires ALLOW_CROSS_PROJECT_READ=true on the server; a disabled or denied
             request is reported as an error, never as current-project results.
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
 
     Returns:
         List of volume snapshots with detailed information in JSON format.
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info("Fetching volume snapshots")
         snapshots = _get_volume_snapshots(all_projects=all_projects)
@@ -49,6 +53,7 @@ async def get_volume_snapshots(all_projects: bool = False) -> str:
         if all_projects:
             result["scope"] = cross_project_items_scope(snapshots)
         
+        paginate_key(result, 'snapshots', limit, offset, drop=('total_snapshots',))
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except CrossProjectReadError as error:

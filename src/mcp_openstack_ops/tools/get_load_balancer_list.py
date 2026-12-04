@@ -8,13 +8,13 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds
 
 
 @mcp.tool()
 async def get_load_balancer_list(
-    limit: int = 50,
+    limit: int = DEFAULT_PAGE_LIMIT,
     offset: int = 0,
-    include_all: bool = False,
     all_projects: bool = False
 ) -> str:
     """
@@ -34,9 +34,8 @@ async def get_load_balancer_list(
     - "Show load balancer status"
     
     Args:
-        limit: Maximum load balancers to return (default: 50; capped by the server LIST_MAX_LIMIT setting, default 100)
-        offset: Number of load balancers to skip for pagination (default: 0)  
-        include_all: Return all load balancers ignoring limit/offset (default: False)
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
         all_projects: If True, include every project the credential's Octavia
             policy allows (like 'openstack loadbalancer list' as an
             administrator); rows carry project_id and project_name. Requires
@@ -45,16 +44,17 @@ async def get_load_balancer_list(
             result.scope.warning.
         
     Returns:
-        JSON string containing load balancer details with summary statistics
+        One page of load balancers in result.load_balancers with the page
+        fields count, total_count, limit, offset, has_next and next_offset
     """
+    limit, offset = page_bounds(limit, offset)
     try:
-        logger.info(f"Getting load balancer list (limit={limit}, offset={offset}, include_all={include_all})")
+        logger.info(f"Getting load balancer list (limit={limit}, offset={offset})")
         # The default call keeps its original arguments.
         cross_project = {'all_projects': True} if all_projects else {}
         result = _get_load_balancer_list(
             limit=limit,
             offset=offset,
-            include_all=include_all,
             **cross_project
         )
         

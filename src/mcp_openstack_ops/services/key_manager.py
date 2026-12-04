@@ -18,6 +18,7 @@ import re
 from typing import Any
 
 from ..connection import get_openstack_connection
+from ..paging import page_bounds, page_fields
 
 MAX_LIMIT = 1000
 _UUID = re.compile(r'^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')
@@ -41,11 +42,6 @@ def _is_unavailable(exc: BaseException) -> bool:
 def _failure(operation: str, exc: BaseException) -> dict[str, Any]:
     message = KEY_MANAGER_UNAVAILABLE if _is_unavailable(exc) else f'{operation} failed'
     return {'success': False, 'message': message, 'error': str(exc)}
-
-
-def _check_limit(limit: int) -> None:
-    if not 1 <= limit <= MAX_LIMIT:
-        raise ValueError(f'limit must be between 1 and {MAX_LIMIT}')
 
 
 def _ref_id(ref: str | None) -> str | None:
@@ -125,31 +121,39 @@ def _order_dict(data: dict[str, Any]) -> dict[str, Any]:
     return item
 
 
-def _list_raw(conn: Any, collection: str, limit: int,
-              **filters: Any) -> dict[str, Any]:
-    """Page through a Barbican collection with offset/limit up to ``limit`` items."""
+def _list_raw(conn: Any, collection: str, limit: int, offset: int,
+              **filters: Any) -> tuple[list[dict[str, Any]], int]:
+    """Read ``limit`` items of a Barbican collection from ``offset``.
+
+    Barbican pages with offset/limit and reports the collection's total, so
+    only the requested page is read. Returns (items, total).
+    """
     items: list[dict[str, Any]] = []
-    offset = 0
-    while len(items) <= limit:
-        params = {**filters, 'offset': offset,
-                  'limit': min(100, limit + 1 - len(items))}
+    total = 0
+    position = offset
+    while len(items) < limit:
+        params = {**filters, 'offset': position,
+                  'limit': min(100, limit - len(items))}
         page = _api(conn, 'get', f'/{collection}', params=params)
         batch = page.get(collection, [])
+        total = page.get('total', 0)
         items.extend(batch)
-        offset += len(batch)
-        if not batch or offset >= page.get('total', 0):
+        position += len(batch)
+        if not batch or position >= total:
             break
-    return {'items': items[:limit], 'truncated': len(items) > limit}
+    return items[:limit], max(total, offset + len(items))
 
 
 # ---------------------------------------------------------------------------
 # Read operations
 # ---------------------------------------------------------------------------
 
-def get_secrets(name: str = '', secret_type: str = '', limit: int = 100) -> dict[str, Any]:
-    """List secret metadata in the current project; with name, show one secret."""
+def get_secrets(name: str = '', secret_type: str = '', limit: int = 50,
+                offset: int = 0) -> dict[str, Any]:
+    """List one page of secret metadata in the current project; with name,
+    show one secret."""
+    limit, offset = page_bounds(limit, offset)
     try:
-        _check_limit(limit)
         conn = get_openstack_connection()
         if name:
             secret = _secret_dict(_resolve(conn, 'secret', name))
@@ -164,42 +168,44 @@ def get_secrets(name: str = '', secret_type: str = '', limit: int = 100) -> dict
                 secret['consumers_error'] = str(exc)
             return {'success': True, 'secret': secret}
         filters = {'secret_type': secret_type} if secret_type else {}
-        listed = _list_raw(conn, 'secrets', limit, **filters)
-        secrets = [_secret_dict(item) for item in listed['items']]
-        return {'success': True, 'secrets': secrets, 'count': len(secrets),
-                'truncated': listed['truncated']}
+        items, total = _list_raw(conn, 'secrets', limit, offset, **filters)
+        return {'success': True, 'secrets': [_secret_dict(item) for item in items],
+                **page_fields(total, limit, offset)}
     except Exception as exc:
         return _failure('Barbican secret query', exc)
 
 
-def get_secret_containers(name: str = '', limit: int = 100) -> dict[str, Any]:
-    """List containers in the current project; with name, show one container."""
+def get_secret_containers(name: str = '', limit: int = 50,
+                          offset: int = 0) -> dict[str, Any]:
+    """List one page of containers in the current project; with name, show
+    one container."""
+    limit, offset = page_bounds(limit, offset)
     try:
-        _check_limit(limit)
         conn = get_openstack_connection()
         if name:
             return {'success': True,
                     'container': _container_dict(_resolve(conn, 'container', name))}
-        listed = _list_raw(conn, 'containers', limit)
-        containers = [_container_dict(item) for item in listed['items']]
-        return {'success': True, 'containers': containers, 'count': len(containers),
-                'truncated': listed['truncated']}
+        items, total = _list_raw(conn, 'containers', limit, offset)
+        return {'success': True,
+                'containers': [_container_dict(item) for item in items],
+                **page_fields(total, limit, offset)}
     except Exception as exc:
         return _failure('Barbican container query', exc)
 
 
-def get_secret_orders(order_id: str = '', limit: int = 100) -> dict[str, Any]:
-    """List key-generation orders; with order_id (ID or href), show one order."""
+def get_secret_orders(order_id: str = '', limit: int = 50,
+                      offset: int = 0) -> dict[str, Any]:
+    """List one page of key-generation orders; with order_id (ID or href),
+    show one order."""
+    limit, offset = page_bounds(limit, offset)
     try:
-        _check_limit(limit)
         conn = get_openstack_connection()
         if order_id:
             return {'success': True, 'order': _order_dict(
                 _api(conn, 'get', f'/orders/{_ref_id(order_id)}'))}
-        listed = _list_raw(conn, 'orders', limit)
-        orders = [_order_dict(item) for item in listed['items']]
-        return {'success': True, 'orders': orders, 'count': len(orders),
-                'truncated': listed['truncated']}
+        items, total = _list_raw(conn, 'orders', limit, offset)
+        return {'success': True, 'orders': [_order_dict(item) for item in items],
+                **page_fields(total, limit, offset)}
     except Exception as exc:
         return _failure('Barbican order query', exc)
 

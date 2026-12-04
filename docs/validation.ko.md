@@ -1127,3 +1127,21 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   `e3d0001`에서 실행하지는 않았습니다. `docs/heat-autoscaling-tutorial.ko.md`의 `trust+`
   템플릿은 오류나 경고 없이 검사를 통과합니다. 변경한 파일에 대한 ruff 지적은 0건입니다.
   거부 경로는 live 클라우드에서 실행하지 않았습니다(⚠️ Live unverified).
+- **모든 목록 도구에 페이지 처리를 적용한 뒤 로컬 단위 테스트 (2026-12-04,
+  `fb45885` 기반의 커밋 전 작업 트리):** `uv run --locked --extra dev python -m pytest -q
+  tests`로 1225/1225 (100%), 실패와 skip 없음(이전 1050/1050). `test_project_isolation.py`는
+  1/1. 조회 도구 72개를 모두 분류했습니다. 54개는 `LIST_MAX_LIMIT`을 상한으로
+  `limit`/`offset`에 따라 한 페이지를 반환하고 `count`, `total_count`, `limit`,
+  `offset`, `has_next`, `next_offset`을 보고합니다. 2개(`get_compute_agents`,
+  `get_availability_zones`)는 목록별로 `pagination` 아래에 보고합니다.
+  `get_gnocchi_resources`는 같은 상한으로 marker 방식 페이지 처리를 유지합니다. 15개는
+  리소스 목록을 반환하지 않습니다. `get_instance_details`와 `get_load_balancer_list`의
+  `include_all`을 제거했습니다. 없앤 항목별 조회: 인스턴스 이미지는 해당 페이지에 대해서만
+  이미지마다 한 번 읽고, 라우터 인터페이스 포트, 네트워크 subnet, floating IP pool의
+  subnet과 floating IP는 한 번만 나열하며, 로드밸런서 pool member는 해당 페이지의
+  pool에 대해서만 읽습니다. 새 `tests/test_large_listings.py`의 172건은 목록마다 리소스
+  1,200개를 흉내 낸 클라우드로 페이지 크기와 필드, 모든 항목을 한 번씩 반환하는 `offset`
+  순회, 그리고 SDK 기반 목록 도구 48개에 대해 리소스가 30개에서 1,200개로 늘어도
+  메서드별 API 호출 수가 늘지 않는지 확인합니다. 기존 테스트 파일 8개를 새 필드와 호출
+  형태에 맞게 고쳤습니다. 변경한 파일에 대한 ruff 지적은 0건입니다. 페이지 처리는 live
+  클라우드에서 실행하지 않았습니다(⚠️ Live unverified).

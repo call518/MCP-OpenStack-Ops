@@ -343,7 +343,7 @@ def test_search_case_and_offset(monkeypatch, sensitive, term, offset, expected):
 @pytest.mark.parametrize('tool', ['search_instances', 'get_instance'])
 async def test_search_tools_forward_case_and_offset(monkeypatch, tool):
     module = importlib.import_module('mcp_openstack_ops.tools.' + tool)
-    service = Mock(return_value=[])
+    service = Mock(return_value={'instances': []})
     monkeypatch.setattr(module, '_search_instances', service)
     target = getattr(getattr(module, tool), 'fn', getattr(module, tool))
     await target(search_term='Web', offset=3, case_sensitive=True)
@@ -352,10 +352,10 @@ async def test_search_tools_forward_case_and_offset(monkeypatch, tool):
     assert service.call_args.kwargs['with_pagination'] is True
 
 
-@pytest.mark.parametrize('offset,expected,has_more', [
+@pytest.mark.parametrize('offset,expected,has_next', [
     (0, ['0', '1'], True), (2, ['2'], False), (10, [], False),
 ])
-def test_search_pagination_metadata(monkeypatch, offset, expected, has_more):
+def test_search_pagination_metadata(monkeypatch, offset, expected, has_next):
     rows = [{'id': str(i), 'name': 'web', 'status': 'ACTIVE'} for i in range(3)]
     monkeypatch.setattr(connection, 'get_openstack_connection', Mock())
     monkeypatch.setattr(compute, 'get_instance_details', Mock(side_effect=lambda **kw: {
@@ -365,8 +365,10 @@ def test_search_pagination_metadata(monkeypatch, offset, expected, has_more):
     result = compute.search_instances('web', ['name'], limit=2, offset=offset,
                                       with_pagination=True)
     assert [r['id'] for r in result['instances']] == expected
-    assert result['pagination'] == {'limit': 2, 'offset': offset,
-                                    'has_more': has_more}
+    assert {key: result[key] for key in ('count', 'total_count', 'limit',
+                                         'offset', 'has_next', 'next_offset')} == {
+        'count': len(expected), 'total_count': 3, 'limit': 2, 'offset': offset,
+        'has_next': has_next, 'next_offset': 2 if has_next else None}
 
 
 @pytest.mark.asyncio
@@ -374,20 +376,20 @@ def test_search_pagination_metadata(monkeypatch, offset, expected, has_more):
 async def test_search_tools_preserve_query_and_page_metadata(monkeypatch, tool):
     import json
     module = importlib.import_module('mcp_openstack_ops.tools.' + tool)
-    page = {'limit': 2, 'offset': 0, 'has_more': True}
+    page = {'count': 1, 'total_count': 3, 'limit': 2, 'offset': 0,
+            'has_next': True, 'next_offset': 2}
     service = Mock(return_value={'instances': [{'id': 'owned'}],
-                                 'pagination': page, 'search_info': {}})
+                                 **page, 'search_info': {}})
     monkeypatch.setattr(module, '_search_instances', service)
     target = getattr(getattr(module, tool), 'fn', getattr(module, tool))
     result = json.loads(await target(search_term='Web', limit=2,
                                      case_sensitive=True))
-    assert result['pagination'] == page
+    assert {key: result[key] for key in page} == page
     info = result['search_info'] if tool == 'search_instances' else result
     assert info['search_term'] == 'Web'
     assert info['case_sensitive'] is True
     if tool == 'get_instance':
         assert result['query_type'] == 'search'
-        assert result['total_instances'] == 1
 
 
 @pytest.mark.asyncio

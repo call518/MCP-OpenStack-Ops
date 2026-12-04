@@ -10,11 +10,12 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 from ..services.identity import set_keypair as _keypair_query
 
 
 @mcp.tool()
-async def get_keypair_list(keypair_name: str = "") -> str:
+async def get_keypair_list(keypair_name: str = "", limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get list of SSH keypairs for the current user, or show one keypair.
 
@@ -29,10 +30,13 @@ async def get_keypair_list(keypair_name: str = "") -> str:
     Args:
         keypair_name: Optional keypair name. When provided, show that keypair
             with its full public key; otherwise list keypairs.
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
 
     Returns:
         List of SSH keypairs with detailed information in JSON format.
     """
+    limit, offset = page_bounds(limit, offset)
     if keypair_name:
         return json.dumps(_keypair_query(keypair_name, 'show'), indent=2)
     try:
@@ -45,6 +49,7 @@ async def get_keypair_list(keypair_name: str = "") -> str:
             "keypairs": keypairs
         }
         
+        paginate_key(result, 'keypairs', limit, offset, drop=('total_keypairs',))
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except Exception as error:

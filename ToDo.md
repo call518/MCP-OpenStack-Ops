@@ -104,6 +104,43 @@ On hold because no option gives reliable control without a precondition.
 | Implementation notes | `services/compute.py` already forwards `kwargs['user_data']` to `conn.compute.create_server`, but no tool sets it. The proxy call does not base64-encode it (only the cloud layer does), so Nova would likely reject plain text; not checked live. Nova limit: 65,535 bytes after encoding. Never log the content |
 | Other risks | User-data is readable in plain text through the metadata service and the admin API, so it must not carry secrets. An accepted request or `ACTIVE` state does not confirm the script ran; that depends on cloud-init in the image. A multi-instance create gives every instance the same script |
 
+## Large listings
+
+Since 2026-12-04 every list tool returns one page (`limit`/`offset`, capped by
+`LIST_MAX_LIMIT`), and the per-item lookups that grew with the result size are
+gone (see List paging in [README](README.md#-openstack-cli-vs-mcp-tools-mapping)).
+`tests/test_large_listings.py` checks this against a simulated cloud only.
+
+- [ ] **Read only the requested page from the OpenStack APIs**
+  - The tools still list the whole collection and slice it, so the response is
+    small but the API and SDK cost still grows with the project: a simulated
+    5,000-server listing took about 8 seconds of local SDK processing alone.
+  - Use the APIs' `limit`/`marker` instead. Open points: offset paging over a
+    marker API, the client-side project ownership checks, and searches that must
+    scan every item.
+- [ ] **Remaining per-item lookups (low impact)**
+
+| Item | Detail |
+|---|---|
+| `get_quota` | Lists the rules of each security group separately to count them; one rule listing for the project would do |
+| `get_quota`, `get_resource_monitoring` | Below compute microversion 2.47, look up each server's flavor without a cache |
+| `get_flavors` | Below compute microversion 2.61, read each flavor's extra specs separately |
+| Bounded by the page | `get_load_balancer_list` reads listeners per load balancer; `get_load_balancer_pools` reads members per pool (Octavia lists members per pool only); `get_gnocchi_metrics` with `resource_id` reads each metric of the page |
+
+- [ ] **Listings that read every API page**
+  - `get_alarms` reads every Aodh page and `get_gnocchi_metrics` every Gnocchi
+    resource page before returning one page; their API calls grow with the
+    number of alarms or resources.
+  - `get_gnocchi_resources` with `history=true` returns no `next_marker` for
+    revisions.
+- [ ] **Offset stability**
+  - Pages are cut from a fresh listing on every call, so a resource created or
+    deleted between two calls can shift items: one may be skipped or repeated.
+- [ ] **Live check of paging**
+  - Paging is live unverified. A small lab can check it: set
+    `LIST_MAX_LIMIT=2` and follow `next_offset` on each list tool with more
+    than two items.
+
 ## Service status reporting
 
 - [ ] **Report the state of services that have no service list API**

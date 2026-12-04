@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from ...connection import get_openstack_connection
+from ...paging import page_bounds, page_fields
 from ..network import find_usable_qos_policy
 from .listeners import listener_belongs_to_load_balancer
 from .pools import resource_ref_ids
@@ -28,7 +29,7 @@ VIP_QOS_UNSET_WARNING = (
 )
 
 
-def get_load_balancer_list(limit: int = 50, offset: int = 0, include_all: bool = False,
+def get_load_balancer_list(limit: int = 50, offset: int = 0,
                            all_projects: bool = False) -> dict[str, Any]:
     """
     Get list of load balancers with comprehensive details for current project.
@@ -37,13 +38,14 @@ def get_load_balancer_list(limit: int = 50, offset: int = 0, include_all: bool =
         limit: Maximum number of load balancers to return (default: 50; capped
             by the LIST_MAX_LIMIT setting)
         offset: Number of load balancers to skip (default: 0)
-        include_all: If True, return all load balancers (ignores limit/offset)
         all_projects: Keep every load balancer Octavia returns; its
             get_all-global policy decides whether that spans projects
             (requires ALLOW_CROSS_PROJECT_READ=true)
 
     Returns:
-        Dictionary containing load balancers list with details for current project
+        One page of load balancers with the standard page fields (count,
+        total_count, limit, offset, has_next, next_offset); listeners are
+        read for this page only
     """
     from ...connection import (
         CROSS_PROJECT_READ_DISABLED,
@@ -54,30 +56,21 @@ def get_load_balancer_list(limit: int = 50, offset: int = 0, include_all: bool =
     if all_projects and not cross_project_read_enabled():
         return {'success': False, 'message': CROSS_PROJECT_READ_DISABLED,
                 'error': CROSS_PROJECT_READ_DISABLED}
-    from ...settings import list_max_limit
-    max_limit = list_max_limit()
+    limit, offset = page_bounds(limit, offset)
     try:
         conn = get_openstack_connection()
         current_project_id = conn.current_project_id
         start_time = datetime.now()
         
-        logger.info(f"Fetching load balancers for project {current_project_id} (limit={limit}, offset={offset}, include_all={include_all})")
-        
-        # Validate limit
-        if not include_all:
-            limit = max(1, min(limit, max_limit))
-        
+        logger.info(f"Fetching load balancers for project {current_project_id} (limit={limit}, offset={offset})")
+
         # Get all load balancers and filter by current project
         all_lbs = []
         for lb in conn.load_balancer.load_balancers():
             if all_projects or getattr(lb, 'project_id', None) == current_project_id:
                 all_lbs.append(lb)
         
-        # Apply pagination
-        if include_all:
-            load_balancers = all_lbs
-        else:
-            load_balancers = all_lbs[offset:offset + limit]
+        load_balancers = all_lbs[offset:offset + limit]
         
         # Build detailed load balancer information
         lb_details = []
@@ -141,18 +134,13 @@ def get_load_balancer_list(limit: int = 50, offset: int = 0, include_all: bool =
         result = {
             'success': True,
             'load_balancers': lb_details,
+            **page_fields(len(all_lbs), limit, offset),
             'summary': {
-                'total_returned': len(lb_details),
-                'limit': limit if not include_all else 'all',
-                'offset': offset if not include_all else 0,
                 'processing_time_seconds': round(processing_time, 2),
                 'project_id': current_project_id
             }
         }
-        
-        if not include_all:
-            result['summary']['total_available'] = len(all_lbs)
-            result['summary']['has_more'] = (offset + limit) < len(all_lbs)
+
         if all_projects:
             names = get_project_names(conn)
             for row in lb_details:

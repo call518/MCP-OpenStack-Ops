@@ -138,14 +138,19 @@ except Exception as e:
 - **Pip commands**: Only use `.venv/bin/pip`, never system pip
 
 ## Pagination Support
-Large-scale environments require pagination in data-heavy functions:
+Every list tool takes `limit` and `offset` and returns one page through
+`paging.py`:
 
 ```python
-def get_instance_details(instance_names=None, limit=50, offset=0, include_all=False):
+limit, offset = page_bounds(limit, offset)   # before try: names LIST_MAX_LIMIT on error
+paginate_key(result, 'volumes', limit, offset, drop=('count',))
 ```
 
-Default limit: 50, max: the `LIST_MAX_LIMIT` setting (default 100, read through
-`settings.list_max_limit()`), always include pagination metadata in responses.
+Default limit: 50 (`DEFAULT_PAGE_LIMIT`), max: the `LIST_MAX_LIMIT` setting
+(default 100). Every page reports `count`, `total_count`, `limit`, `offset`,
+`has_next` and `next_offset`. Page before per-item lookups (images, members),
+and never list a collection once per item. `tests/test_large_listings.py` must
+classify every new read tool.
 
 ## Transport Modes
 - **stdio**: Direct pipe communication via `mcp-config.json.stdio`

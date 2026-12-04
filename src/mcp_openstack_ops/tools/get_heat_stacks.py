@@ -9,10 +9,11 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_heat_stacks(all_projects: bool = False) -> str:
+async def get_heat_stacks(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get list of Heat orchestration stacks.
 
@@ -32,10 +33,13 @@ async def get_heat_stacks(all_projects: bool = False) -> str:
             Heat's default policy denies this even to administrators, so a
             policy-denial error is the usual result unless the operator allows
             stacks:global_index.
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
 
     Returns:
         List of Heat stacks with detailed information in JSON format.
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info("Fetching Heat stacks")
         # The default call keeps its original arguments.
@@ -49,6 +53,7 @@ async def get_heat_stacks(all_projects: bool = False) -> str:
         if all_projects:
             result["scope"] = cross_project_items_scope(stacks)
 
+        paginate_key(result, 'stacks', limit, offset, drop=('total_stacks',))
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except Exception as e:

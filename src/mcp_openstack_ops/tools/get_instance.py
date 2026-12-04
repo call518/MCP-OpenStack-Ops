@@ -16,7 +16,9 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, PAGE_FIELD_NAMES, page_bounds
 from ..services.compute import search_instances as _search_instances
+from ..settings import list_max_limit
 
 
 @mcp.tool()
@@ -28,7 +30,7 @@ async def get_instance(
     search_in: str = "name",
     all_instances: bool = False,
     detailed: bool = True,
-    limit: int = 50,
+    limit: int | None = None,
     offset: int = 0,
     case_sensitive: bool = False
 ) -> str:
@@ -51,14 +53,18 @@ async def get_instance(
         status: Filter by instance status (e.g., "ACTIVE", "SHUTOFF", "ERROR")
         search_term: Search term for partial matching across fields
         search_in: Fields to search in ("name", "status", "host", "flavor", "image", "availability_zone", "all")
-        all_instances: If True, retrieve all instances (ignores other filters)
+        all_instances: If True, list the project's instances one page at a time
+            (ignores other filters)
         detailed: If True, return detailed information; if False, return summary only
-        limit: Maximum instances to return (default: 50; capped by the server LIST_MAX_LIMIT setting, default 100)
-        offset: Number of instances to skip for pagination
+        limit: Most instances to return (default 50, or the server's
+            LIST_MAX_LIMIT with all_instances=True; at most LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
         case_sensitive: Case-sensitive search (default: False)
-        
+
     Returns:
-        Instance information in JSON format with metadata and pagination info.
+        One page of instances in JSON with the page fields count, total_count,
+        limit, offset, has_next and next_offset; when has_next is true, read
+        the next page with offset=next_offset.
         Each instance has boot_source: "image" or "volume" (boots from a Cinder
         volume). Summary mode doesn't look up the image of a volume-backed
         instance, so its image shows "unknown"; use detailed=True to resolve it
@@ -66,10 +72,13 @@ async def get_instance(
 
     Examples:
         get_instance(names="vm1,vm2")                    # Get specific instances
-        get_instance(status="SHUTOFF")                   # Get all stopped instances
+        get_instance(status="SHUTOFF")                   # Stopped instances, one page
         get_instance(search_term="web", search_in="name") # Search by name
-        get_instance(all_instances=True, detailed=False) # List all (summary)
+        get_instance(all_instances=True, detailed=False) # List instances (summary)
     """
+    if limit is None:
+        limit = list_max_limit() if all_instances else DEFAULT_PAGE_LIMIT
+    limit, offset = page_bounds(limit, offset)
     try:
         # Determine query method
         has_direct_names = names and names.strip()
@@ -87,7 +96,6 @@ async def get_instance(
                 instance_names=None,
                 limit=limit,
                 offset=offset,
-                include_all=True,
                 enrich_images=detailed
             ))
             query_description = "All instances"
@@ -122,21 +130,15 @@ async def get_instance(
         elif has_status_filter:
             # Filter by status
             logger.info(f"Fetching instances with status: {status}")
-            instances = await to_thread.run_sync(partial(_get_instances_by_status, status.upper(), enrich_images=detailed))
-            
-            # Apply pagination
-            total_count = len(instances)
-            paginated_instances = instances[offset:offset + limit] if instances else []
-            
+            page = await to_thread.run_sync(partial(
+                _get_instances_by_status, status.upper(), limit=limit,
+                offset=offset, enrich_images=detailed))
             result_data = {
                 "timestamp": datetime.now().isoformat(),
                 "query_type": "status_filter",
                 "status_filter": status.upper(),
-                "total_instances": total_count,
-                "instances_returned": len(paginated_instances),
-                "limit": limit,
-                "offset": offset,
-                "instances": paginated_instances
+                "instances": page.get('instances', []),
+                **{name: page.get(name) for name in PAGE_FIELD_NAMES},
             }
             query_description = f"Instances with status: {status}"
             
@@ -153,25 +155,13 @@ async def get_instance(
                 include_inactive=True
             ))
             
-            # Enhance result with metadata
-            if isinstance(result_data, list):
-                result_data = {
-                    "timestamp": datetime.now().isoformat(),
-                    "query_type": "search",
-                    "search_term": search_term,
-                    "search_in": search_in,
-                    "case_sensitive": case_sensitive,
-                    "total_instances": len(result_data),
-                    "instances": result_data
-                }
-            elif isinstance(result_data, dict):
-                result_data.setdefault('timestamp', datetime.now().isoformat())
-                result_data["query_type"] = "search"
-                result_data["search_term"] = search_term
-                result_data["search_in"] = search_in
-                result_data["case_sensitive"] = case_sensitive
-                result_data["total_instances"] = len(result_data.get('instances', []))
-                
+            # with_pagination=True returns the page with its page fields.
+            result_data.setdefault('timestamp', datetime.now().isoformat())
+            result_data["query_type"] = "search"
+            result_data["search_term"] = search_term
+            result_data["search_in"] = search_in
+            result_data["case_sensitive"] = case_sensitive
+
             query_description = f"Search results for '{search_term}' in '{search_in}'"
             
         else:

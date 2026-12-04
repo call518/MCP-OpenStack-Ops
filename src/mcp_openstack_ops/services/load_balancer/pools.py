@@ -9,6 +9,7 @@ import logging
 from typing import Any
 
 from ...connection import get_openstack_connection
+from ...paging import page_bounds, page_fields
 
 logger = logging.getLogger(__name__)
 
@@ -95,16 +96,21 @@ def _pool_relations(pool) -> dict[str, Any]:
     }
 
 
-def get_load_balancer_pools(listener_name_or_id: str | None = None) -> dict[str, Any]:
+def get_load_balancer_pools(listener_name_or_id: str | None = None,
+                            limit: int = 50, offset: int = 0) -> dict[str, Any]:
     """
-    Get load balancer pools, optionally filtered by listener.
-    
+    Get one page of load balancer pools, optionally filtered by listener.
+
     Args:
         listener_name_or_id: Optional listener name or ID to filter pools
-    
+        limit: Most pools to return (capped by LIST_MAX_LIMIT)
+        offset: Pools to skip
+
     Returns:
-        Dictionary containing pools information
+        Pools with their members and the standard page fields. Octavia lists
+        members per pool, so members are read for this page's pools only.
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         conn = get_openstack_connection()
         
@@ -126,8 +132,9 @@ def get_load_balancer_pools(listener_name_or_id: str | None = None) -> dict[str,
             # Get all pools
             pools = list(conn.load_balancer.pools())
         
+        total = len(pools)
         pool_details = []
-        for pool in pools:
+        for pool in pools[offset:offset + limit]:
             # Get members for this pool
             members = list(conn.load_balancer.members(pool.id))
             member_summary = []
@@ -163,7 +170,7 @@ def get_load_balancer_pools(listener_name_or_id: str | None = None) -> dict[str,
         return {
             'success': True,
             'pools': pool_details,
-            'pool_count': len(pool_details),
+            **page_fields(total, limit, offset),
             'filter': f'listener: {listener_name_or_id}' if listener_name_or_id else 'all pools'
         }
         

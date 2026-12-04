@@ -13,11 +13,12 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 from ..services.storage import CINDER_UNAVAILABLE
 
 
 @mcp.tool()
-async def get_volume_list(all_projects: bool = False) -> str:
+async def get_volume_list(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get list of all volumes with detailed information.
     
@@ -34,10 +35,13 @@ async def get_volume_list(all_projects: bool = False) -> str:
             policy allows (like 'openstack volume list --all-projects'). Requires
             ALLOW_CROSS_PROJECT_READ=true on the server; a disabled or denied
             request is reported as an error, never as current-project results.
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
 
     Returns:
         Detailed volume list in JSON format with volume information, attachments, and metadata.
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info("Fetching volume list")
         volumes = await to_thread.run_sync(partial(_get_volume_list, all_projects=all_projects))
@@ -53,6 +57,7 @@ async def get_volume_list(all_projects: bool = False) -> str:
             response["scope"] = await to_thread.run_sync(
                 partial(cross_project_items_scope, volumes))
         
+        paginate_key(response, 'volumes', limit, offset, drop=('count',))
         return json.dumps(response, indent=2, ensure_ascii=False)
         
     except CrossProjectReadError as error:

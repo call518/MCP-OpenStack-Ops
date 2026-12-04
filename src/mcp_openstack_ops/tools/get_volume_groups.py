@@ -6,11 +6,12 @@ from fastmcp.exceptions import ToolError
 
 from ..connection import CrossProjectReadError, require_cross_project_read
 from ..mcp_main import mcp
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 from ..services.storage import set_volume_groups as _query
 
 
 @mcp.tool()
-async def get_volume_groups(group_name: str = "", all_projects: bool = False) -> str:
+async def get_volume_groups(group_name: str = "", all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """List current-project Cinder generic groups, or show one. Requires API
     microversion >= 3.13.
 
@@ -22,16 +23,19 @@ async def get_volume_groups(group_name: str = "", all_projects: bool = False) ->
             rows carry project_id and project_name. Requires
             ALLOW_CROSS_PROJECT_READ=true on the server. Cinder narrows an
             unauthorized request to the current project, so check scope.warning.
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
     """
+    limit, offset = page_bounds(limit, offset)
     if group_name:
         if all_projects:
             raise ToolError("get_volume_groups: all_projects applies only to the list; "
                             "omit group_name")
         return json.dumps(_query(action="show", group_name=group_name), indent=2)
     if not all_projects:
-        return json.dumps(_query(action="list"), indent=2)
+        return json.dumps(paginate_key(_query(action="list"), 'groups', limit, offset, drop=('count',)), indent=2)
     try:
         require_cross_project_read()
-        return json.dumps(_query(action="list", all_projects=True), indent=2)
+        return json.dumps(paginate_key(_query(action="list", all_projects=True), 'groups', limit, offset, drop=('count',)), indent=2)
     except CrossProjectReadError as error:
         raise ToolError(f"OpenStack query failed: get_volume_groups - {error}") from None

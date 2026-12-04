@@ -8,10 +8,11 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_role_assignments() -> str:
+async def get_role_assignments(limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     Get role assignments for the current project.
     
@@ -23,9 +24,14 @@ async def get_role_assignments() -> str:
     
     Use when user requests permission information, access control queries, or security auditing.
     
+    Args:
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
+
     Returns:
         List of role assignments with detailed scope information in JSON format.
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info("Fetching role assignments")
         assignments = _get_role_assignments()
@@ -36,6 +42,7 @@ async def get_role_assignments() -> str:
             "role_assignments": assignments
         }
         
+        paginate_key(result, 'role_assignments', limit, offset, drop=('total_assignments',))
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except Exception as e:

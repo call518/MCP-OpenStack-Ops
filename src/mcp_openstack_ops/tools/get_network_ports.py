@@ -3,11 +3,12 @@
 import json
 
 from ..mcp_main import mcp
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 from ..services.network import set_network_ports as _query
 
 
 @mcp.tool()
-async def get_network_ports(port_name: str = "", all_projects: bool = False) -> str:
+async def get_network_ports(port_name: str = "", all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """List Neutron ports owned by the current project, or show one port.
 
     Args:
@@ -19,13 +20,16 @@ async def get_network_ports(port_name: str = "", all_projects: bool = False) -> 
             not to the load balancer's project. Requires
             ALLOW_CROSS_PROJECT_READ=true on the server; rows then carry
             project_name, and the result has a scope (check scope.warning).
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
 
     Returns:
         JSON with ports (or port). Rows include project_id, qos_policy_id
         (the policy attached to the port) and qos_network_policy_id (the
         policy inherited from its network); a null value means no policy.
     """
+    limit, offset = page_bounds(limit, offset)
     if port_name:
         return json.dumps(_query(action="show", port_name=port_name,
                                  all_projects=all_projects), indent=2)
-    return json.dumps(_query(action="list", all_projects=all_projects), indent=2)
+    return json.dumps(paginate_key(_query(action="list", all_projects=all_projects), 'ports', limit, offset, drop=('count',)), indent=2)

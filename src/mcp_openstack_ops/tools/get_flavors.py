@@ -8,10 +8,11 @@ from ..mcp_main import (
     logger,
     mcp,
 )
+from ..paging import DEFAULT_PAGE_LIMIT, page_bounds, paginate_key
 
 
 @mcp.tool()
-async def get_flavors(name_contains: str = "", accelerators_only: bool = False) -> str:
+async def get_flavors(name_contains: str = "", accelerators_only: bool = False, limit: int = DEFAULT_PAGE_LIMIT, offset: int = 0) -> str:
     """
     List the compute flavors visible to the project (like 'openstack flavor list --long').
 
@@ -30,7 +31,10 @@ async def get_flavors(name_contains: str = "", accelerators_only: bool = False) 
             (case-insensitive); empty for all.
         accelerators_only: Only flavors that request GPUs or other
             accelerators (PCI passthrough aliases or VGPU/PGPU resources).
+        limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)
+        offset: Items to skip; pass next_offset from the previous page
     """
+    limit, offset = page_bounds(limit, offset)
     try:
         logger.info("Fetching flavor list")
         flavors = _get_flavor_list()
@@ -50,6 +54,7 @@ async def get_flavors(name_contains: str = "", accelerators_only: bool = False) 
             result["warning"] = (
                 f"Extra specs could not be read for {len(unreadable)} flavor(s); "
                 "their accelerators are unknown")
+        paginate_key(result, 'flavors', limit, offset, drop=('total_flavors',))
         return json.dumps(result, indent=2, ensure_ascii=False)
     except Exception as e:
         error_msg = f"Error: Failed to fetch flavors - {e!s}"

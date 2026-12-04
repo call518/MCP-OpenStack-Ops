@@ -10,6 +10,7 @@ from gnocchiclient.v1 import client as gnocchi_client
 from keystoneauth1 import exceptions as ksa_exceptions
 
 from ..connection import get_openstack_connection
+from ..paging import page_bounds, page_fields
 
 GNOCCHI_UNAVAILABLE = "Metric service (Gnocchi) is not available in this cloud"
 MAX_LIMIT = 1000
@@ -103,12 +104,15 @@ def get_gnocchi_resources(
     resource_id: str | None = None,
     filters: str | None = None,
     history: bool = False,
-    limit: int = 100,
+    limit: int = 50,
     marker: str | None = None,
 ) -> dict[str, Any]:
-    """List, search, show, or show the history of current-project resources."""
+    """List, search, show, or show the history of current-project resources.
+
+    Listing pages with Gnocchi's marker; limit is capped by LIST_MAX_LIMIT.
+    """
     try:
-        _check_limit(limit)
+        limit, _ = page_bounds(limit, 0)
         client, project_id = _context()
         if resource_id:
             resource = _owned_resource(client, project_id, resource_type,
@@ -129,10 +133,11 @@ def get_gnocchi_resources(
         resources = client.resource.search(
             resource_type=resource_type, query={"and": conditions},
             details=True, limit=limit, marker=marker)
+        next_marker = resources[-1]["id"] if len(resources) == limit else None
         return {
             "success": True, "resource_type": resource_type,
-            "resources": resources, "count": len(resources),
-            "next_marker": resources[-1]["id"] if len(resources) == limit else None,
+            "resources": resources, "count": len(resources), "limit": limit,
+            "has_next": next_marker is not None, "next_marker": next_marker,
         }
     except Exception as exc:
         return _failure(exc)
@@ -142,11 +147,17 @@ def get_gnocchi_metrics(
     resource_id: str | None = None,
     metric: str | None = None,
     resource_type: str = "generic",
-    limit: int = 100,
+    limit: int = 50,
+    offset: int = 0,
 ) -> dict[str, Any]:
-    """Show one metric, a resource's metrics, or metrics of project resources."""
+    """Show one metric, or list one page of a resource's or the project's metrics.
+
+    The project listing reads every current-project resource with Gnocchi's
+    marker, then returns one page of their metrics with the standard page
+    fields; a resource's metrics are read in detail for this page only.
+    """
     try:
-        _check_limit(limit)
+        limit, offset = page_bounds(limit, offset)
         client, project_id = _context()
         if metric:
             return {"success": True,
@@ -155,14 +166,25 @@ def get_gnocchi_metrics(
         if resource_id:
             resource = _owned_resource(client, project_id, resource_type,
                                        resource_id)
-            metrics = [client.metric.get(metric_id)
-                       for metric_id in resource.get("metrics", {}).values()]
+            metric_ids = sorted(resource.get("metrics", {}).values())
+            page = [client.metric.get(metric_id)
+                    for metric_id in metric_ids[offset:offset + limit]]
             return {"success": True, "resource_id": resource["id"],
-                    "metrics": metrics, "count": len(metrics)}
-        resources = client.resource.search(
-            resource_type=resource_type,
-            query={"=": {"project_id": project_id}}, details=True,
-            limit=MAX_LIMIT)
+                    "metrics": page,
+                    **page_fields(len(metric_ids), limit, offset)}
+        resources: list[dict[str, Any]] = []
+        marker = None
+        while True:
+            batch = client.resource.search(
+                resource_type=resource_type,
+                query={"=": {"project_id": project_id}}, details=True,
+                limit=MAX_LIMIT, marker=marker)
+            resources.extend(batch)
+            if len(batch) < MAX_LIMIT:
+                break
+            if batch[-1]["id"] == marker:
+                raise ValueError("Gnocchi resource pagination repeated a page")
+            marker = batch[-1]["id"]
         metrics = [
             {"name": name, "id": metric_id, "resource_id": resource["id"],
              "resource_type": resource.get("type"),
@@ -170,10 +192,8 @@ def get_gnocchi_metrics(
             for resource in resources
             for name, metric_id in sorted(resource.get("metrics", {}).items())
         ]
-        return {"success": True, "metrics": metrics[:limit],
-                "count": min(len(metrics), limit), "total": len(metrics),
-                "truncated": len(metrics) > limit
-                or len(resources) == MAX_LIMIT}
+        return {"success": True, "metrics": metrics[offset:offset + limit],
+                **page_fields(len(metrics), limit, offset)}
     except Exception as exc:
         return _failure(exc)
 

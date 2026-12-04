@@ -185,7 +185,7 @@ async def test_load_balancer_list_keeps_other_projects(conn, enabled):
     result = reply['result']
     assert [row['id'] for row in result['load_balancers']] == ['lb-a']
     assert result['load_balancers'][0]['project_name'] == 'alpha'
-    assert result['summary']['total_available'] == 2
+    assert (result['total_count'], result['has_next']) == (2, True)
     assert result['scope'] == {'all_projects': True, 'projects_in_result': 2}
 
 

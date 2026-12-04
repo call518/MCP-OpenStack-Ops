@@ -99,6 +99,42 @@ root로 실행됩니다. 전제 조건 없이 확실하게 통제할 방법이 �
 | 구현 참고 | `services/compute.py`는 이미 `kwargs['user_data']`를 `conn.compute.create_server`로 넘기지만, 이를 채우는 도구가 없음. proxy 호출은 base64 인코딩을 하지 않으므로(cloud 계층만 함) Nova가 평문을 거부할 가능성이 높음. live 미확인. Nova 제한: 인코딩 후 65,535 bytes. 내용은 로그에 남기지 않음 |
 | 기타 위험 | user-data는 metadata service와 관리자 API에서 평문으로 읽히므로 secret을 넣으면 안 됨. 요청 수락이나 `ACTIVE` 상태가 스크립트 실행 성공을 뜻하지 않음(이미지의 cloud-init에 달림). 여러 대 생성 시 모든 인스턴스가 같은 스크립트를 받음 |
 
+## 대량 목록
+
+2026-12-04부터 모든 목록 도구는 한 페이지(`limit`/`offset`, 상한
+`LIST_MAX_LIMIT`)를 반환하고, 결과 크기에 비례해 늘던 항목별 조회를 없앴습니다
+([README](README.ko.md#-openstack-cli와-mcp-도구-매핑)의 목록 페이지 처리 참고).
+`tests/test_large_listings.py`는 이를 흉내 낸 클라우드로만 확인합니다.
+
+- [ ] **OpenStack API에서 요청한 페이지만 읽기**
+  - 도구는 여전히 컬렉션 전체를 받아 잘라 내므로, 응답은 작지만 API와 SDK
+    비용은 프로젝트 크기에 따라 늘어남. 서버 5,000대를 흉내 낸 목록에서 로컬 SDK
+    처리만 약 8초 걸림.
+  - 대신 API의 `limit`/`marker`를 사용. 남은 문제: marker API 위의 offset 페이지
+    처리, 클라이언트 쪽 프로젝트 소유권 검사, 모든 항목을 훑어야 하는 검색.
+- [ ] **남은 항목별 조회 (영향 낮음)**
+
+| 항목 | 내용 |
+|---|---|
+| `get_quota` | 개수를 세려고 보안 그룹마다 rule을 따로 조회함. 프로젝트의 rule 목록 한 번이면 충분 |
+| `get_quota`, `get_resource_monitoring` | compute microversion 2.47 미만에서 서버마다 flavor를 캐시 없이 조회 |
+| `get_flavors` | compute microversion 2.61 미만에서 flavor마다 extra specs를 따로 조회 |
+| 페이지 크기로 제한됨 | `get_load_balancer_list`는 로드밸런서마다 listener를, `get_load_balancer_pools`는 pool마다 member를 조회(Octavia는 pool별로만 member를 나열함), `resource_id`를 준 `get_gnocchi_metrics`는 페이지의 metric마다 조회 |
+
+- [ ] **API 페이지를 모두 읽는 목록**
+  - `get_alarms`는 Aodh의 모든 페이지를, `get_gnocchi_metrics`는 Gnocchi
+    리소스의 모든 페이지를 읽은 뒤 한 페이지를 반환함. 알람이나 리소스 수에 따라
+    API 호출이 늘어남.
+  - `history=true`인 `get_gnocchi_resources`는 revision의 `next_marker`를 반환하지
+    않음.
+- [ ] **offset 안정성**
+  - 호출할 때마다 새로 받은 목록에서 페이지를 잘라 내므로, 두 호출 사이에 생성되거나
+    삭제된 리소스 때문에 항목이 밀려 하나가 빠지거나 반복될 수 있음.
+- [ ] **페이지 처리 live 확인**
+  - 페이지 처리는 live 미확인. 작은 랩에서도 확인 가능:
+    `LIST_MAX_LIMIT=2`로 설정하고 항목이 두 개보다 많은 목록 도구마다
+    `next_offset`을 따라감.
+
 ## 서비스 상태 보고
 
 - [ ] **서비스 목록 API가 없는 서비스의 상태 보고**

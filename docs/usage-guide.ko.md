@@ -105,7 +105,7 @@ SHUTOFF 상태인 인스턴스를 찾아줘
 
 **사용 도구:** `get_project_details(all_projects=true)`, `get_instance_details(all_projects=true)`, `get_instances_by_status(all_projects=true)`, `search_instances(all_projects=true)`, `get_volume_list(all_projects=true)`, `get_volume_snapshots(all_projects=true)`, `get_network_details(all_projects=true)`, `get_routers(all_projects=true)`, `get_security_groups(all_projects=true)`, `get_floating_ips(all_projects=true)`, `get_volume_backups(all_projects=true)`, `get_volume_groups(all_projects=true)`, `get_server_groups(all_projects=true)`, `get_image_detail_list(all_projects=true)`, `get_heat_stacks(all_projects=true)`, `get_load_balancer_list(all_projects=true)`
 
-**흐름:** 사용자가 전체 프로젝트나 다른 프로젝트에 대해 물을 때만 `all_projects=true`를 넘깁니다. 행은 `project_name`(없으면 `project_id`)으로 묶고, `get_instance_details`에는 `include_all=true`나 페이지 처리를 써서 어떤 프로젝트도 잘리지 않게 합니다. `scope.projects_in_result`를 보고하고, `scope.warning`이 있으면 결과가 현재 프로젝트만 다룰 수 있다고 알립니다. "Cross-project reads are disabled" 오류는 운영자가 `ALLOW_CROSS_PROJECT_READ=true`를 설정하지 않았다는 뜻이고, 정책 거부 오류는 자격 증명에 권한이 없다는 뜻입니다. 이런 요청을 `all_projects` 없이 다시 시도한 결과를 클라우드 전체 결과처럼 제시하지 마세요. 한 프로젝트의 리소스 수는 그 프로젝트의 이름이나 ID와 `all_projects=true`로 `get_project_details`를 호출해 얻습니다. 이름이 여러 프로젝트와 일치하면 ID로 다시 호출합니다.
+**흐름:** 사용자가 전체 프로젝트나 다른 프로젝트에 대해 물을 때만 `all_projects=true`를 넘깁니다. 행은 `project_name`(없으면 `project_id`)으로 묶고, 페이지가 `has_next: true`를 보고하면 `offset=next_offset`으로 다음 페이지를 읽어 어떤 프로젝트도 잘리지 않게 합니다. `scope.projects_in_result`를 보고하고, `scope.warning`이 있으면 결과가 현재 프로젝트만 다룰 수 있다고 알립니다. "Cross-project reads are disabled" 오류는 운영자가 `ALLOW_CROSS_PROJECT_READ=true`를 설정하지 않았다는 뜻이고, 정책 거부 오류는 자격 증명에 권한이 없다는 뜻입니다. 이런 요청을 `all_projects` 없이 다시 시도한 결과를 클라우드 전체 결과처럼 제시하지 마세요. 한 프로젝트의 리소스 수는 그 프로젝트의 이름이나 ID와 `all_projects=true`로 `get_project_details`를 호출해 얻습니다. 이름이 여러 프로젝트와 일치하면 ID로 다시 호출합니다.
 
 ### 🖼️ 이미지 작업
 
@@ -430,20 +430,27 @@ Post-Action Status:
 
 ## 대규모 프로젝트와 페이지 처리
 
-인스턴스 목록은 페이지 단위로 나뉘므로 큰 프로젝트에서도 수천 개의 인스턴스를 한
-번에 돌려주지 않습니다.
+모든 목록 도구는 한 페이지를 반환하므로 큰 프로젝트에서도 수천 개의 항목을 한 번에
+돌려주지 않습니다.
 
-- `get_instance_details`는 기본적으로 요청당 인스턴스 50개, 최대 서버의 `LIST_MAX_LIMIT`(기본값 100)개를 반환합니다.
-- `limit`과 `offset`으로 결과를 넘겨 봅니다.
-- `include_all=True`는 한도를 무시합니다. 큰 프로젝트에서는 주의해서 쓰세요.
+- 한 페이지는 기본 50개, 최대 서버의 `LIST_MAX_LIMIT`(기본값 100)개입니다.
+  `all_instances=true`이고 `limit`이 없는 `get_instance`와 `get_instance_details`는
+  `LIST_MAX_LIMIT`을 씁니다.
+- 각 페이지는 `count`, `total_count`, `limit`, `offset`, `has_next`,
+  `next_offset`을 보고합니다. `get_compute_agents`와 `get_availability_zones`는
+  목록별로 `pagination` 아래에 보고하고, `get_gnocchi_resources`는 `marker`와
+  `next_marker`로 페이지를 넘깁니다.
+- `has_next`가 true이면 일부만 받은 것입니다. 전체 개수는 `count`가 아니라
+  `total_count`입니다. 다음 페이지는 `offset=next_offset`으로 읽습니다.
+- 한 번의 호출로 모든 항목을 반환하는 방법은 없습니다. `include_all`은 없습니다.
 
 ```bash
 # Browse a large project page by page
 get_instance_details(limit=50, offset=0)     # First 50 instances
 get_instance_details(limit=50, offset=50)    # Next 50 instances
 
-# All instances (use with caution)
-get_instance_details(include_all=True)
+# Any list tool pages the same way
+get_volume_list(limit=100, offset=100)       # Volumes 101-200
 
 # Search with pagination
 search_instances("web", "name", limit=20, offset=0, case_sensitive=False)
