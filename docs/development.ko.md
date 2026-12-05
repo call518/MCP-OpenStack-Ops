@@ -83,6 +83,12 @@ ALLOW_MODIFY_OPERATIONS=true uv run python scripts/live_tool_check.py \
 포트포워딩, Barbican 키, Gnocchi 측정값과 Aodh 알람, 중첩 템플릿을 쓰고 scale-out까지
 하는 Heat 스택을 만듭니다. 그다음 멈춰서 삭제할 대상을 보여 주고, 확인하면 정리합니다.
 
+![정리 직전의 네트워크 토폴로지(접두어 e2e1208-로 실행)](../img/screenshot-e2e-prompt-check-topology.png)
+
+정리 직전에는 서버 두 대가 붙은 테스트 네트워크(10.77.0.0/24)와, scale-out 후 웹 서버
+두 대가 붙은 Heat 스택의 네트워크(10.88.0.0/24)가 라우터로 연결되어 있고, 기존
+`private-net`은 바뀌지 않은 채 그 옆에 있습니다.
+
 실행 전에:
 
 - 버려도 되는 프로젝트와 `ALLOW_MODIFY_OPERATIONS=true`로 시작한 서버를 쓰세요.

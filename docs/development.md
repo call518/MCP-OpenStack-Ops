@@ -86,6 +86,12 @@ balancer with an L7 policy, port forwarding, a Barbican key, Gnocchi measures
 and an Aodh alarm, and a Heat stack with a nested template that it scales out.
 It then stops, lists what it will delete, and cleans up after you confirm.
 
+![Network topology before cleanup (a run with the prefix e2e1208-)](../img/screenshot-e2e-prompt-check-topology.png)
+
+Before cleanup, the run's routed test network (10.77.0.0/24) with two servers
+and the Heat stack's network (10.88.0.0/24) with two web servers after
+scale-out sit next to the existing `private-net`, which stays unchanged.
+
 Before you run it:
 
 - Use a disposable project and a server started with
