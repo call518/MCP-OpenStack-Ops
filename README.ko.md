@@ -6,6 +6,7 @@
 
 [![MCPVault: claimed](https://mcpvault.io/badge/mcp-openstack-ops.svg?theme=dark)](https://mcpvault.io/servers/mcp-openstack-ops/health?utm_source=external_badge&utm_medium=referral&utm_campaign=mcp_health_report)
 [![Canopii Trust Score](https://index.canopii.dev/api/badge/call518/MCP-OpenStack-Ops)](https://index.canopii.dev/server/call518/MCP-OpenStack-Ops)
+[![call518/MCP-OpenStack-Ops MCP server](https://glama.ai/mcp/servers/call518/MCP-OpenStack-Ops/badges/score.svg)](https://glama.ai/mcp/servers/call518/MCP-OpenStack-Ops)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
@@ -204,6 +205,13 @@ OpenWebUI 설정 전체, OpenAI reasoning 모델 설정, 문제 해결 방법이
 `ALLOW_MODIFY_OPERATIONS=true`로 설정하고(Claude Desktop 양식에서는 **Allow
 modify operations**를 켜고) 서버를 다시 시작하세요. 이 계정이 실제로 무엇을 할 수
 있는지는 여전히 OpenStack 정책이 결정합니다.
+
+## Glama에서 사용해 보기
+
+MCP-OpenStack-Ops는 [Glama](https://glama.ai/mcp/servers/call518/MCP-OpenStack-Ops)에 등록되어 있습니다. Glama에서 다음을 할 수 있습니다.
+
+- 서버의 도구를 둘러보고 품질 점수(quality score)를 확인
+- [MCP Inspector](https://glama.ai/mcp/inspector)로 서버를 온라인에서 테스트
 
 ## 주요 기능
 

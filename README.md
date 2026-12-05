@@ -6,6 +6,7 @@
 
 [![MCPVault: claimed](https://mcpvault.io/badge/mcp-openstack-ops.svg?theme=dark)](https://mcpvault.io/servers/mcp-openstack-ops/health?utm_source=external_badge&utm_medium=referral&utm_campaign=mcp_health_report)
 [![Canopii Trust Score](https://index.canopii.dev/api/badge/call518/MCP-OpenStack-Ops)](https://index.canopii.dev/server/call518/MCP-OpenStack-Ops)
+[![call518/MCP-OpenStack-Ops MCP server](https://glama.ai/mcp/servers/call518/MCP-OpenStack-Ops/badges/score.svg)](https://glama.ai/mcp/servers/call518/MCP-OpenStack-Ops)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
@@ -205,6 +206,13 @@ To let the assistant create, change or delete resources, set
 `ALLOW_MODIFY_OPERATIONS=true` (or turn on **Allow modify operations** in the
 Claude Desktop form) and restart the server. OpenStack policy still decides
 what the account may do.
+
+## Try it on Glama
+
+MCP-OpenStack-Ops is listed on [Glama](https://glama.ai/mcp/servers/call518/MCP-OpenStack-Ops). There you can:
+
+- browse the server's tools and check its quality score
+- test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
 ## Features
 
