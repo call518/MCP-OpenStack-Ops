@@ -194,6 +194,10 @@ Notes for the advanced request:
 
 **Tools used:** `set_instance()`, `set_volume()`, `set_secret()`, `set_heat_stack()`, `get_heat_stack_details()`, `set_load_balancer()`, `get_load_balancer_details()`, `get_network_qos_policies()`, `get_server_volumes()`
 
+A request that exercises most services in one run, checks every result and
+cleans up afterwards is in the development guide's
+[End-to-end prompt check](development.md#end-to-end-prompt-check).
+
 ### ⚖️ Load balancer
 
 ```

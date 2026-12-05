@@ -1222,6 +1222,8 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   않았습니다(⚠️ Live unverified).
 - **Claude Code 요청문 점검 (2026-12-04 UTC, partial, `bcf88bb`):** Kolla 2026.2 랩에서 Claude Code가 MCP 서버를 호출했고, 사용자가 한국어
   다단계 요청문 하나를 실행했으며, 결과는 클라이언트의 최종 보고에서 가져왔습니다.
+  요청문은 [엔드투엔드 요청문 점검](development.ko.md#엔드투엔드-요청문-점검)에 있는
+  요청문의 이전 형태로, cirros 이미지를 썼습니다.
   접두어를 붙인 테스트 리소스를 단계별로 만들고 모두 삭제했으며, 클라이언트의 마지막
   조회에서 남은 리소스는 없었고 quota도 시작 시점 값으로 돌아왔습니다. 새로 추가했거나
   바뀐 경로: `set_routers`의 `set_external_gateway`와 `unset_external_gateway`,

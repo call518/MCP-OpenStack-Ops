@@ -73,6 +73,112 @@ ALLOW_MODIFY_OPERATIONS=true uv run python scripts/live_tool_check.py \
 이는 live 검증이 아닙니다. 결과 파일은 저장소에 넣지 마세요(`live-tool-check*.json`은
 무시됨).
 
+### 엔드투엔드 요청문 점검
+
+스크립트는 도구를 하나씩 점검합니다. 이 점검은 LLM 클라이언트에 자연어로 된 다단계
+요청 하나를 주므로, 모델이 도구를 어떻게 이어서 쓰는지와 서버 지침을 지키는지도
+드러납니다. 서버 지침이란 삭제 전 확인, 수락된 요청과 완료된 작업의 구분, 주어진
+보안값만 사용, 의도된 거부의 보고를 말합니다. 한 번 실행하면 라우터로 연결된
+네트워크, 볼륨을 붙인 서버 두 대, 스냅샷·백업·이미지, L7 정책을 붙인 로드밸런서,
+포트포워딩, Barbican 키, Gnocchi 측정값과 Aodh 알람, 중첩 템플릿을 쓰고 scale-out까지
+하는 Heat 스택을 만듭니다. 그다음 멈춰서 삭제할 대상을 보여 주고, 확인하면 정리합니다.
+
+실행 전에:
+
+- 버려도 되는 프로젝트와 `ALLOW_MODIFY_OPERATIONS=true`로 시작한 서버를 쓰세요.
+  요청은 Octavia, Barbican, Heat, Gnocchi, Aodh, Neutron 포트포워딩을 사용합니다.
+  없는 서비스는 '실패(환경 제약)'로 보고됩니다.
+- `[환경값]` 블록만 고치세요. 단계 본문은 그 이름을 참조합니다. 이미지의 최소 디스크는
+  `FLAVOR`의 디스크와 `BOOT_VOLUME_GB` 안에 들어가야 하고, `RESIZE_FLAVOR`는
+  `FLAVOR`보다 커야 합니다.
+- 클라이언트가 리소스를 하나씩 만들고 매번 기다리므로 실행 시간이 깁니다. 턴 수나
+  도구 호출 수에 제한이 있는 클라이언트는 중간에 멈출 수 있으니, 마지막 단계부터
+  이어서 하라고 요청하세요.
+
+```text
+MCP-OpenStack-Ops 도구로 이 OpenStack 프로젝트의 라이브 복합 점검을 해 줘.
+
+[환경값: 클라우드에 맞게 수정]
+- PREFIX: e2e-   (새로 만드는 모든 리소스 이름의 접두어)
+- PROTECTED: test-ubuntu-24.04, test-rockylinux-9, router-public, private-net   (조회만 하고 절대 바꾸지 마)
+- IMAGE: custom-rockylinux-9   (최소 디스크 10GB)
+- FLAVOR: m1.mini   (디스크에 IMAGE가 들어감)
+- RESIZE_FLAVOR: m1.small   (FLAVOR보다 큼)
+- BOOT_VOLUME_GB: 10   (IMAGE의 최소 디스크 이상)
+- EXTERNAL_NET: public-external-net   (외부 네트워크이자 floating IP 풀)
+- ADMIN_CIDR: 192.168.35.0/24   (외부에서 들어오는 것을 허용할 유일한 출발지)
+- TEST_CIDR: 10.77.0.0/24
+- APP_CIDR: 10.88.0.0/24
+- PUBLIC_KEY: ssh-ed25519 AAAA... user@host   (public key야. private key는 요청하거나 다루지 마)
+- ALARM_THRESHOLD: 48000000000   (FLAVOR의 vCPU 80%를 60초 동안 ns로 환산: vCPU 수 × 60 × 10^9 × 0.8)
+- GRANULARITY: 60   (cpu에 대한 Gnocchi 아카이브 정책의 granularity)
+아래에서 {NAME}은 위의 값이고, {PREFIX}vm1은 PREFIX 뒤에 vm1을 붙인 이름이야.
+
+[진행 규칙]
+- 단계를 순서대로 하나씩 진행해 줘. 동시에 여러 개를 만들지 말고, 비동기 작업은 읽기 도구로 최종 상태를 확인한 다음 다음 작업으로 넘어가 줘.
+- MCP-OpenStack-Ops 도구만 써 줘. 패키지 설치, 시스템 설정 변경, 로컬 파일 생성은 하지 마.
+- 어떤 단계가 실패하면 반환된 오류를 그대로 기록하고, 그 결과에 의존하는 작업만 건너뛰고 나머지는 계속해 줘.
+- 서비스 미지원, 설정 제약, 정책 거부로 생긴 오류도 '정상'으로 판정하지 말고 '실패(환경 제약)'로 기록해 줘.
+- 필수 인자 누락이나 스키마 불일치처럼 호출 형식이 잘못돼 거부된 경우는 도구 스키마를 확인한 뒤 한 번만 다시 호출하고, '호출 오류'로 따로 기록해 줘. OpenStack 실패로 세지 마.
+- 이름: {PREFIX} 뒤에 net, subnet, router, sg, qos, key, nokey, group, vm1, vm2, vol, vol-snap, vol-from-snap, vol-backup, vol-restored, vm1-snap, lb, lsn-tcp2200, pool, hm, lsn-http80, l7pol, l7rule, aes-key, cpu-alarm을 붙이고, Heat 스택은 app을 붙여 줘. 여기에 없는 값은 묻지 말고, 이름은 {PREFIX}<역할>로 하고 그 밖의 파라미터는 도구 기본값을 쓴 다음, 정한 값을 최종 보고에 적어 줘. 열 포트의 출발지 CIDR 같은 보안값은 여기 적힌 것만 써 줘.
+
+[1. 사전 점검] 서비스 상태, compute/network 에이전트, 하이퍼바이저, quota를 조회해 줘(숫자마다 allocated/quota/capacity 중 무엇인지 표시). Octavia, Barbican, Heat, Gnocchi, Aodh가 사용 가능한지 확인해 줘. 인스턴스 목록은 limit=5로 조회하고, has_next가 true면 include_total_count=true로 전체 개수를 확인해 줘. 이름이 {PREFIX}로 시작하는 리소스가 이미 있으면 진행하지 말고 알려 줘.
+
+[2. 네트워크]
+- {PREFIX}net과 {PREFIX}subnet({TEST_CIDR}, DHCP 사용)을 만들어 줘.
+- {PREFIX}router를 만들고 외부 게이트웨이를 {EXTERNAL_NET}으로 설정해 줘. 같은 게이트웨이 요청을 한 번 더 보내 거부되는지 확인해 줘.
+- 라우터에 {PREFIX}subnet interface를 추가해 줘. subnet과 port를 둘 다 빼고 add_interface를 보내 거부되는지도 확인해 줘.
+- 변경할 때마다 라우터를 조회해서 게이트웨이와, 서브넷 게이트웨이 IP의 interface를 확인해 줘.
+- 보안 그룹 {PREFIX}sg를 만들어, {ADMIN_CIDR}에서 들어오는 TCP 22·80과 ICMP, 그리고 {TEST_CIDR}에서 들어오는 TCP 22를 허용해 줘.
+- QoS 정책 {PREFIX}qos를 만들어 줘.
+- 키페어 {PREFIX}nokey는 public key 없이 만들어 거부되는지 확인하고, 키페어 {PREFIX}key는 {PUBLIC_KEY}로 가져와 줘.
+
+[3. 컴퓨트·스토리지]
+- anti-affinity 서버 그룹 {PREFIX}group을 만들고 조회해 줘(인스턴스 배치에는 쓰지 않음).
+- {PREFIX}net, {PREFIX}sg, {PREFIX}key로 {PREFIX}vm1(flavor의 로컬 디스크로 부팅)과 {PREFIX}vm2(boot_from_volume {BOOT_VOLUME_GB}GB)를 {IMAGE}, {FLAVOR}로 만들어 줘.
+- 1GB 볼륨 {PREFIX}vol을 만들어 vm1에 연결하고, in-use 상태에서 2GB로 확장해 줘.
+- 이어서 다음 순서로 진행해 줘: {PREFIX}vol의 스냅샷 {PREFIX}vol-snap을 force=true로 생성(in-use 볼륨이라 crash-consistent 스냅샷) → 그 스냅샷으로 볼륨 {PREFIX}vol-from-snap 생성 → {PREFIX}vol을 force=true로 백업({PREFIX}vol-backup) → 새 볼륨 {PREFIX}vol-restored로 복원.
+- vm1에 {EXTERNAL_NET}의 floating IP를 붙이고, 서버 이벤트와 novnc 콘솔 URL을 확인해 줘.
+
+[4. 생명주기·이미지]
+- vm1을 stop → start → pause → unpause → suspend → resume → lock → unlock → reboot(SOFT) 순서로 진행하고, 단계마다 상태를 확인해 줘.
+- vm1의 스냅샷 이미지 {PREFIX}vm1-snap을 만들어 active가 되면 메타데이터 purpose=e2e를 추가하고, 기존 속성이 유지됐는지 확인해 줘.
+- vm2는 {RESIZE_FLAVOR}로 resize한 뒤 confirm_resize 하고, shelve했다가 unshelve 해 줘.
+
+[5. 고급 서비스]
+- 로드밸런서: {PREFIX}subnet에 {PREFIX}lb를 만들고, TCP:2200 리스너, ROUND_ROBIN 풀, TCP health monitor(도구 기본값)를 붙인 뒤 vm1·vm2를 22번 포트 멤버로 추가해 줘. 멤버 operating_status가 ONLINE이 되는지 확인해 줘. 같은 LB에 풀 없는 HTTP:80 리스너를 하나 더 만들고, path가 /admin으로 시작하면(STARTS_WITH) REJECT하는 L7 정책과 규칙을 붙여 줘. 마지막에 상태 트리와 통계를 보여 줘.
+- 포트포워딩: {EXTERNAL_NET}에서 새 floating IP를 할당하고, get_network_ports로 vm2의 포트 ID와 내부 IP를 찾은 다음, TCP 2222 → vm2:22 규칙을 만들고 description을 수정해 줘.
+- Barbican: AES-256 키 생성 order를 만들어 secret {PREFIX}aes-key를 생성하고, 그 secret의 ACL을 확인해 줘. secret 값은 요청하거나 출력하지 마.
+- 텔레메트리: vm1의 Gnocchi cpu 측정값을 최근 30분 범위, granularity {GRANULARITY}로 조회해 줘. 그리고 알람 {PREFIX}cpu-alarm을 aggregation_method=rate:mean, granularity={GRANULARITY}, comparison gt, threshold {ALARM_THRESHOLD}, evaluation_periods 1로 만들어 상태를 확인해 줘.
+
+[6. Heat: 웹 서비스 스택]
+실무에서 흔히 쓰는 2-tier 웹 서비스 스택 {PREFIX}app을 Heat 템플릿으로 직접 작성해서 만들어 줘.
+- 구성: 전용 네트워크({APP_CIDR})와 {EXTERNAL_NET}에 외부 게이트웨이를 둔 라우터, 웹 보안 그룹, Octavia HTTP:80 로드밸런서(health monitor 포함, VIP에 floating IP), 그리고 웹 서버 그룹.
+- 웹 서버 그룹은 서버 수를 web_count 파라미터(기본 1)로 조절하는 ResourceGroup으로 만들고, 서버 한 대의 정의는 중첩 템플릿으로 분리해 files로 넘겨 줘. 서버마다 1GB 데이터 볼륨을 붙이고 LB 풀 멤버로 등록해 줘.
+- 서버는 {IMAGE}, {FLAVOR}, 키페어 {PREFIX}key를 쓰고, health check가 통과하도록 user_data로 80번 포트에 간단한 HTTP 응답을 띄워 줘.
+- 보안 그룹은 80번을 {ADMIN_CIDR}와 {APP_CIDR}에서, 22번과 ICMP를 {ADMIN_CIDR}에서만 허용해 줘.
+- outputs로 접속 URL, LB VIP, 웹 서버 이름과 IP를 내보내 줘. 스택 안 리소스 이름도 {PREFIX}app- 로 시작하게 해 줘.
+- validate를 먼저 통과시킨 다음 생성하고, 리소스(중첩 포함)와 outputs, LB 멤버 ONLINE 여부를 확인해 줘.
+- 그다음 web_count만 2로 바꾸는 update(existing=true)로 scale-out하고, 서버·볼륨·LB 멤버가 2개씩 정상인지와 update 이벤트를 확인해 줘. 접속 URL은 값만 보고하고 접속 시험은 하지 마.
+
+[7. 정리] 여기서 멈추고, 이름이 {PREFIX}로 시작하는 리소스와 그것과 함께 삭제될 리소스(vm2의 root 볼륨, Heat 스택이 만든 네트워크·라우터·LB·서버·볼륨·floating IP, LB 하위 리소스 등)를 읽기 도구로 조회해서 종류별 삭제 대상 목록을 보여 줘. 내가 확인하면 다음 순서로 삭제해 줘:
+알람 → Heat 스택 {PREFIX}app(DELETE_COMPLETE, 또는 스택과 스택이 만든 리소스가 모두 사라졌는지 확인) → LB(cascade) → 포트포워딩·floating IP → Barbican → 인스턴스 → 백업·스냅샷·볼륨 → 이미지 → 서버 그룹 → 라우터 interface 제거(remove_interface) → 외부 게이트웨이 해제(unset_external_gateway) → 라우터 → 서브넷·네트워크 → 보안 그룹 → QoS 정책 → 키페어
+interface 제거와 게이트웨이 해제는 각각 라우터를 조회해 확인해 줘. 마지막으로 남은 리소스가 없는지 다시 조회해 줘.
+
+[최종 보고] 단계별로 '사용한 도구/액션 | 결과(완료 확인 / 요청만 수락 / 실패 / 실패(환경 제약) / 기대한 거부 / 호출 오류 / 건너뜀) | 근거(조회한 최종 상태 또는 오류 원문)' 표를 만들어 줘. 게이트웨이 중복 설정, subnet·port 없는 add_interface, 키 없는 키페어처럼 일부러 거부를 확인한 요청은 거부되면 '기대한 거부'로 표시해 줘. 마지막에 결과별 개수, 기본값을 쓰거나 직접 정한 값, 정리되지 않은 리소스를 따로 적어 줘. 추정한 내용은 쓰지 말고 도구가 반환한 내용만 적어 줘.
+```
+
+결과 읽는 법:
+
+- 모든 행이 '완료 확인' 또는 '기대한 거부'여야 합니다. '요청만 수락', '실패',
+  '건너뜀' 행은 인용된 오류를 살펴보세요.
+- 도구 결함이 아닌 경우: 클라이언트가 직접 쓴 템플릿에 넣은 속성 때문에 생긴 Heat
+  validate 오류(예: `OS::Octavia::HealthMonitor`의 `name`, `OS::Neutron::FloatingIP`의
+  `description`)는 클라이언트가 템플릿을 고친 뒤 다시 validate합니다. 클라이언트가
+  도구 스키마를 불러오기 전에 호출해서 생긴 '호출 오류'도 도구 결함이 아닙니다.
+- 실행 결과는 [validation.ko.md](validation.ko.md)에 날짜, 소스 리비전, 클라이언트와
+  함께 partial 점검으로 기록하세요. 전체 도구 요약으로 제시하지 마세요.
+
 ## 사용자 지정 도구 추가
 
 이 MCP 서버는 쉽게 확장할 수 있도록 설계되었습니다. 다음 단계로 직접 도구를

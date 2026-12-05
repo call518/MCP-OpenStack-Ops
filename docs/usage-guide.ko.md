@@ -193,6 +193,9 @@ web-01 VM(웹서버)으로 새 기준 이미지를 만들어서 TLS 종료형 LB
 
 **사용 도구:** `set_instance()`, `set_volume()`, `set_secret()`, `set_heat_stack()`, `get_heat_stack_details()`, `set_load_balancer()`, `get_load_balancer_details()`, `get_network_qos_policies()`, `get_server_volumes()`
 
+대부분의 서비스를 한 번에 사용하고, 모든 결과를 확인한 뒤 정리까지 하는 요청은 개발
+가이드의 [엔드투엔드 요청문 점검](development.ko.md#엔드투엔드-요청문-점검)에 있습니다.
+
 ### ⚖️ 로드밸런서
 
 ```

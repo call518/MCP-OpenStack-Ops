@@ -1445,7 +1445,8 @@ an earlier full summary.
   exercised against a live cloud (⚠️ Live unverified).
 - **Claude Code prompt check (2026-12-04 UTC; partial; `bcf88bb`):** Kolla 2026.2 lab, Claude Code calling the MCP
   server, one Korean multi-step prompt run by the user, results taken from the
-  client's final report. Prefixed test resources were created in stages and
+  client's final report. The prompt was an earlier, cirros-based form of the
+  one in [End-to-end prompt check](development.md#end-to-end-prompt-check). Prefixed test resources were created in stages and
   all deleted; the client's final listing found none left and quotas back at
   their starting values. New or changed paths: `set_routers`
   `set_external_gateway` and `unset_external_gateway`, and `add_interface` and
