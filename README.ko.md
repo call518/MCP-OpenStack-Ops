@@ -5,6 +5,7 @@
 > **MCP OpenStack Operations Server**: OpenStack 프로젝트 관리와 모니터링 기능을 제공하는 MCP(Model Context Protocol) 서버입니다. 안전 장치가 기본으로 들어 있고, 하나의 프로젝트 범위에서만 동작합니다.
 
 [![MCPVault: claimed](https://mcpvault.io/badge/mcp-openstack-ops.svg?theme=dark)](https://mcpvault.io/servers/mcp-openstack-ops/health?utm_source=external_badge&utm_medium=referral&utm_campaign=mcp_health_report)
+[![Canopii Trust Score](https://index.canopii.dev/api/badge/call518/MCP-OpenStack-Ops)](https://index.canopii.dev/server/call518/MCP-OpenStack-Ops)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
