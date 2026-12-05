@@ -23,6 +23,12 @@ Options:
   --multi-user         Use request-local Application Credentials (streamable-http only)
 ```
 
+`--type streamable-http`에서 서버는 모든 모드에서 MCP 세션 없이(stateless HTTP)
+동작합니다. `Mcp-Session-Id`를 발급하지 않고 요청마다 따로 처리하므로, 서버 재시작
+전의 세션 ID를 계속 보내는 클라이언트도 `404 Not Found` 대신 정상 응답을 받습니다.
+그 대신 서버가 클라이언트에 먼저 보내는 요청과 별도의 알림 스트림은 쓸 수 없으며, 이를
+사용하는 도구는 없습니다. multi-user 모드는 또한 이벤트 스트림 대신 JSON으로 응답합니다.
+
 ## 환경 변수
 
 | 변수 | 설명 | 기본값 | 용도 |

@@ -457,6 +457,7 @@ def test_single_account_http_keeps_optional_bearer_authentication(
 
     assert (mcp_main.mcp.auth is not None) is bearer_enabled
     assert "middleware" not in run.call_args.kwargs
+    assert run.call_args.kwargs["stateless_http"] is True
 
 
 @pytest.mark.asyncio

@@ -1243,3 +1243,22 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   삭제를 재조회하기 전에 다음 볼륨 삭제를 보냈고, 대기와 이벤트 출력 읽기에 셸을
   사용함). 어느 쪽도 결과에 영향을 주지 않았습니다. interface action의 `port` 경로는
   live로 실행하지 않았습니다. 전체 도구 요약이 아닙니다.
+- **단일 계정 HTTP를 stateless로 바꾼 후 로컬 단위 테스트 (2026-12-06, `982f24d` 기반의
+  커밋 전 작업 트리):** `uv run pytest -q`로 1459/1459 (100%), 실패와 skip 없음. 새
+  케이스는 없고, 기존 단일 계정 HTTP 케이스(Bearer 사용/미사용)가 `stateless_http=True`도
+  확인합니다. 로컬 in-process 점검(`httpx.ASGITransport`, 네트워크 리스너 없음,
+  OpenStack 호출 없음)으로 서버 HTTP 앱의 변경 전후를 비교했습니다. 세션 사용 시
+  2025-06-18 클라이언트는 `Mcp-Session-Id`를 받았고, 세션 ID 없이 400, 오래된 세션 ID로
+  404를 받았습니다. stateless에서는 세션 ID를 받지 않았고 두 경우 모두 200과 도구 72개를
+  받았습니다. fastmcp 클라이언트는 두 모드 모두 `2026-07-28`로 합의하고 도구 72개를
+  조회했습니다.
+- **Docker Compose stateless HTTP 점검 (2026-12-05, partial, 같은 작업 트리, 사용자가
+  실행):** 로컬에서 빌드한 이미지 `call518/mcp-server-openstack-ops:1.0.7`(fastmcp
+  4.2.6, mcp 2.3.0)과 `call518/mcpo-proxy-openstack-ops:1.0.5`(mcpo 0.0.20, mcp
+  1.30.0), 단일 계정, 결과는 컨테이너 로그에서 확인했습니다. 서버는 `streamable-http`
+  (stateless)로 시작했고 세션 ID를 발급하지 않았습니다. MCPO는 `2025-11-25`로 합의해
+  연결했고, OpenWebUI는 MCPO의 OpenAPI 스키마를 읽었습니다. MCPO를 통한 `get_flavors`는
+  200을 반환했고, `mcp-server`만 재시작한 뒤 MCPO를 그대로 두고 다시 연결하지 않은
+  상태에서 `get_instance`가 200을 반환했으며 서버는 OpenStack에 연결했습니다. 404나
+  `Session terminated`는 나타나지 않았습니다. OpenWebUI의 직접 MCP 연결과 Claude
+  Code는 확인하지 않았습니다.

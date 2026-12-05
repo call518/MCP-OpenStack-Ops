@@ -36,7 +36,7 @@ required.
 | Components in the request path | OpenWebUI and the MCP server | OpenWebUI, MCPO and the MCP server |
 | Extra configuration | None | An MCPO configuration file (`MCPO_CONFIG_FILE`) |
 | Browsable REST docs | No | Yes, at `http://localhost:8080/mcp-openstack-ops/docs` |
-| After `mcp-server` restarts | Reconnect the client if it reports a session error | MCPO keeps its old MCP session; restart `mcpo-proxy` (see [Troubleshooting](#troubleshooting)) |
+| After `mcp-server` restarts | No reconnect needed; the server keeps no MCP sessions | No `mcpo-proxy` restart needed; MCPO keeps calling tools |
 | Use when | You use OpenWebUI's native MCP support | You need an OpenAPI endpoint, the generated docs, or a client that only speaks OpenAPI |
 
 To run without MCPO, start only the two services you need:
@@ -314,7 +314,6 @@ Common OpenWebUI 0.13 errors:
 | `tools: array too long` | External and built-in tool definitions exceeded the model provider's request limit | Enable Tool Search with threshold `0` |
 | `Function tools with reasoning_effort are not supported ... /v1/chat/completions` | Chat Completions received function tools and a non-`none` reasoning effort | Set Reasoning Effort to `none` (Quick Start default), or switch **API Type** to **Responses** with Reasoning Effort at **Default** |
 | `Unsupported parameter: reasoning_effort ... moved to reasoning.effort` | OpenWebUI 0.13.0 sent the Chat Completions parameter `reasoning_effort` (even `none`) through a connection with **API Type: Responses** | Set **API Type** to **Chat Completions** (Quick Start default), or keep **Responses** and set Reasoning Effort to **Default** in every scope; then start a new chat |
-| MCPO logs `POST http://mcp-server:8000/mcp "404 Not Found"` and `McpError: Session terminated`; `mcp-server` logs `Rejected request with unknown or expired session ID` | MCP sessions exist only in the running `mcp-server` process. After `mcp-server` restarts, MCPO keeps its old session and does not reconnect. `docker compose restart` does not wait for the `mcp-server` health check, so MCPO can connect to the old process just before it stops | With `mcp-server` running, run `docker compose restart mcpo-proxy`. To restart both, use `docker compose up -d --force-recreate mcp-server mcpo-proxy` instead of `docker compose restart`. If a direct MCP client reports the same session error, reconnect it |
 | The model says it has no OpenStack tools; `mcp-server` logs `POST /mcp HTTP/1.1" 401 Unauthorized` | The `.env` mode and the MCPO file disagree: for example `MCP_MULTI_USER=true` with `mcp-config.json.http.local`, or `REMOTE_AUTH_ENABLE=true` without the matching `Authorization` header. If the log also shows `OpenStack authentication rejected ... error_type=NotFound`, the Application Credential in the MCPO file no longer exists | Set the keys from one column of [Access modes and `.env` settings](configuration.md#access-modes-and-env-settings); create a new Application Credential if it was deleted; then run `docker compose up -d --force-recreate mcp-server mcpo-proxy` and start a new chat |
 
 ## 5. Enable modifications only when needed

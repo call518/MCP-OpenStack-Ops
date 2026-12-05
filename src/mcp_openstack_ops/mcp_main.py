@@ -502,7 +502,10 @@ def main(argv: list[str] | None = None) -> None:
                 )],
             )
         else:
-            mcp.run(transport="streamable-http", host=host, port=port)
+            mcp.run(
+                transport="streamable-http", host=host, port=port,
+                stateless_http=True,
+            )
     else:
         logger.info("Starting stdio transport for local usage")
         mcp.run(transport='stdio')

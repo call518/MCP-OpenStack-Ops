@@ -23,6 +23,13 @@ Options:
   --multi-user         Use request-local Application Credentials (streamable-http only)
 ```
 
+With `--type streamable-http`, the server runs without MCP sessions (stateless
+HTTP) in every mode. It issues no `Mcp-Session-Id` and handles each request on
+its own, so a client that still sends a session ID from before a server restart
+gets a normal answer instead of `404 Not Found`. Server-to-client requests and
+the standalone notification stream are therefore unavailable; no tool uses
+them. Multi-user mode also answers with JSON instead of an event stream.
+
 ## Environment Variables
 
 | Variable | Description | Default | Usage |

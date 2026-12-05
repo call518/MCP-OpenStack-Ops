@@ -1470,3 +1470,24 @@ an earlier full summary.
   waiting and to read event output); neither affected the results. The
   `port` path of the interface actions was not run live. This is not a
   full-toolset summary.
+- **Local unit tests after making single-account HTTP stateless (2026-12-06;
+  uncommitted working tree based on `982f24d`):** 1459/1459 (100%) with
+  `uv run pytest -q`, no failures or skipped tests. No new cases; the existing
+  single-account HTTP case (with and without Bearer) now also asserts
+  `stateless_http=True`. A local in-process check (`httpx.ASGITransport`, no
+  network listener, no OpenStack calls) compared the server's HTTP app before
+  and after: with sessions, a 2025-06-18 client got an `Mcp-Session-Id`, 400
+  without it and 404 with a stale one; stateless, it got no session ID and 200
+  with 72 tools in both cases. A fastmcp client negotiated `2026-07-28` and
+  listed 72 tools in both modes.
+- **Docker Compose stateless HTTP check (2026-12-05; partial; same working
+  tree, run by the user):** locally built images
+  `call518/mcp-server-openstack-ops:1.0.7` (fastmcp 4.2.6, mcp 2.3.0) and
+  `call518/mcpo-proxy-openstack-ops:1.0.5` (mcpo 0.0.20, mcp 1.30.0), single
+  account, results taken from the container logs. The server started as
+  `streamable-http` (stateless) and issued no session ID. MCPO negotiated
+  `2025-11-25`, connected, and OpenWebUI read its OpenAPI schema. Through
+  MCPO, `get_flavors` returned 200; after only `mcp-server` was restarted,
+  with MCPO left running and not reconnecting, `get_instance` returned 200
+  and the server reached OpenStack. No 404 or `Session terminated` appeared.
+  OpenWebUI's direct MCP connection and Claude Code were not checked.
