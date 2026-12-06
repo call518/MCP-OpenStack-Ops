@@ -31,8 +31,8 @@ OpenStack 프로젝트를 조회하고 운영할 수 있게 해 줍니다.
 - **한 번에 하나의 프로젝트**: 서버 하나는 OpenStack 프로젝트 하나 안에서만
   동작하고, 리소스 소유권을 확인합니다.
 - **넓은 범위**: Nova, Neutron, Cinder, Glance, Keystone, Heat, Octavia,
-  Barbican, Gnocchi/Aodh 텔레메트리를 다루는 도구 128개(조회 72개, 관리 56개)를
-  제공합니다.
+  Barbican, Gnocchi/Aodh 텔레메트리를 다루는 도구 128개(조회 72개, 관리 56개)와,
+  Rally task 리포트를 분석하는 선택적 조회 도구 2개를 제공합니다.
 
 AI가 생성한 코드 설명은
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/call518/MCP-OpenStack-Ops)
@@ -226,6 +226,7 @@ MCP-OpenStack-Ops는 [Glama](https://glama.ai/mcp/servers/call518/MCP-OpenStack-
 - ✅ **로드밸런서 관리**: Octavia 도구는 리스너, 풀, 멤버, 헬스 모니터, flavor, quota, amphora 작업을 같은 안전 장치 아래에서 다룹니다. `TERMINATED_HTTPS` 리스너는 Barbican에 저장된 인증서를 사용하고, pool은 non-terminated HTTPS(TLS passthrough)와, client authentication(mTLS)을 포함한 backend re-encryption을 지원합니다.
 - ✅ **payload 없는 Barbican 시크릿 관리**: Barbican 도구는 시크릿 메타데이터, 컨테이너, 키 생성 주문, ACL, 자체 서명 TLS 인증서를 다룹니다. 시크릿 payload는 받지도 반환하지도 않으므로 키 내용이 LLM에 전달되지 않습니다. 사용자 인증서는 MCP 밖에서 등록합니다([Barbican과 TLS 가이드](docs/barbican-tls-guide.ko.md)).
 - ✅ **연결과 배포의 유연성**: 연결 캐시, 설정 가능한 서비스 endpoint, Docker 패키지, Claude Desktop 확장, `stdio`/`streamable-http` 전송 방식을 지원해 프록시/배스천과 다중 프로젝트 구성에 대응합니다.
+- 🧪 **Rally 리포트 분석(선택 기능)**: `RALLY_REPORT_DIR`을 설정하면 `get_rally_report_list`와 `get_rally_report_analysis`가 Rally task 리포트(JSON, JSON이 없으면 HTML)를 읽어 workload가 실패한 이유와 traceback, 느리거나 불안정한 action, 이전 실행과의 비교를 반환합니다. OpenStack API는 호출하지 않습니다. [Rally 리포트 분석](docs/configuration.ko.md#rally-리포트-분석)을 참고하세요.
 - 🧭 **고급: cross-project 조회**: 관리자는 모든 프로젝트를 한 번에 물어볼 수 있고("프로젝트별 VM을 나열해줘"), 운영자는 OpenStack 정책으로 admin이 아닌 팀에 클라우드 전체 조회 권한만 줄 수 있습니다. 기본으로 꺼져 있습니다. [cross-project 조회 가이드](docs/cross-project-guide.ko.md)를 참고하세요.
 
 ## 안전과 보안
@@ -305,6 +306,8 @@ VS Code 확장으로 쓰는 Claude Code는 둘 다 지원하며, 다중 사용�
 > MCP 클라이언트를 연결하기 전이나 후에 OpenStack 클라우드 자체(서비스 기능과
 > API 성능)를 테스트하려면, 별도 프로젝트인
 > [Rally-OpenStack-BMT](https://github.com/call518/Rally-OpenStack-BMT)를
+> 참고하십시오. 이 서버는 그 프로젝트가 만든 Rally 리포트를 선택적 도구 두 개로
+> 분석할 수 있습니다. [Rally 리포트 분석](docs/configuration.ko.md#rally-리포트-분석)을
 > 참고하십시오.
 
 ---
@@ -335,8 +338,8 @@ VS Code 확장으로 쓰는 Claude Code는 둘 다 지원하며, 다중 사용�
 `get_gnocchi_resources`입니다. 서버가 marker를 무시하거나 페이지 요청이 실패하면(HTTP
 오류, 또는 서버가 `limit`을 무시해 SDK가 무한 반복을 멈춘 경우) 그 호출은 전체를 나열해
 서버 안에서 페이지를 나눕니다. 나머지 목록 도구 15개(부분 일치 검색, 정렬하거나 합친
-목록, 하이퍼바이저 합계, 페이지 처리가 없는 REST 호출이나 SDK 호출)는 항상 전체를 나열해
-서버 안에서 페이지를 나눕니다. `total_count`는 도구가 보여 주는 항목만 셉니다. 도구가 API 페이지를 걸러 내면 한 페이지가 `limit`보다 적을 수
+목록, 하이퍼바이저 합계, 페이지 처리가 없는 REST 호출이나 SDK 호출)와, 리포트 파일을
+나열하는 선택 도구 `get_rally_report_list`는 항상 전체를 나열해 서버 안에서 페이지를 나눕니다. `total_count`는 도구가 보여 주는 항목만 셉니다. 도구가 API 페이지를 걸러 내면 한 페이지가 `limit`보다 적을 수
 있습니다. 2026-12-04 이전에는 대부분의 목록 도구가 모든 항목을 반환했습니다. `offset`과
 `include_all`은 제거되었습니다. 2026-12-04 UTC live check(Kolla 2026.2 랩,
 `LIST_MAX_LIMIT=1`): Barbican 다중 secret store가 필요한 `get_secret_stores`를 빼고
@@ -748,6 +751,18 @@ payload를 받거나 반환하지 않습니다. 사용자 인증서와 키는 MC
 | `openstack image list` (관리자, 모든 프로젝트) | `get_image_detail_list` (`all_projects=true`) | ✅ | `ALLOW_CROSS_PROJECT_READ=true` 필요. Glance에는 전체 프로젝트 옵션이 없고 다른 프로젝트의 private 이미지는 관리자에게만 보이며, public 이미지는 모두에게 보임. 다른 프로젝트의 비공개 이미지가 없는 결과에는 `scope.warning`이 붙음. 2026-11-14 targeted check: 관리자는 세 프로젝트의 이미지를 나열했고, `member`는 경고와 함께 자기 이미지와 public 이미지를 받음 |
 | `openstack stack list --all-projects` | `get_heat_stacks` (`all_projects=true`) | ✅ | `ALLOW_CROSS_PROJECT_READ=true` 필요. Heat의 `global_tenant` 쿼리를 보냄. Heat의 기본 `stacks:global_index` 정책이 `deny_everybody`이므로, 운영자가 그 정책을 바꾸지 않으면 관리자도 정책 거부 오류를 받음. 2026-11-14 targeted check: 관리자와 `member` 모두 정책 거부 오류를 받았고, `stacks:global_index`를 전용 Role에 허용한 뒤에는 그 Role을 가진 `member`가 두 프로젝트의 스택을 나열함 |
 | `openstack loadbalancer list` (관리자, 모든 프로젝트) | `get_load_balancer_list` (`all_projects=true`) | ✅ | `ALLOW_CROSS_PROJECT_READ=true` 필요. Octavia는 권한 없는 요청을 호출자 프로젝트로 좁히므로, 현재 프로젝트만 있는 결과에는 `result.scope.warning`이 붙음. scope는 모든 페이지를 기준으로 함. 2026-11-14 targeted check: 관리자는 두 프로젝트의 로드밸런서를 나열했고, `member`는 경고와 함께 자기 것만 받음 |
+
+### 12. 🧪 **Rally task 리포트 (선택 기능)**
+
+기본으로 꺼져 있습니다. 이 도구는 서버 프로세스에 `RALLY_REPORT_DIR`이 설정되어
+있을 때만 존재하며, 그 디렉터리의 Rally task 리포트 파일을 읽고 OpenStack API는
+호출하지 않습니다. [Rally 리포트 분석](docs/configuration.ko.md#rally-리포트-분석)과
+[Rally 리포트 파일](docs/security.ko.md#rally-리포트-파일)을 참고하세요.
+
+| OpenStack CLI Command | MCP Tool | Status | Notes |
+|---------------------|---------|------|------|
+| `rally task report`가 쓴 파일 목록 보기(대응하는 Rally CLI 없음) | `get_rally_report_list` | ✅ | `RALLY_REPORT_DIR` 필요. 리포트 이름을 최신순으로 JSON, HTML 파일과 함께 다른 목록 도구처럼 한 페이지씩 나열함(`limit`, `marker`, `include_total_count`). 하위 디렉터리, 숨김 파일, 심볼릭 링크, Rally 리포트가 아닌 파일은 건너뜀(개수만 셈). 2026-12-07 추가. 2026-12-07 targeted check(같은 작업 트리의 in-process MCP 클라이언트, Kolla 랩의 Rally 5.2.0 리포트): 리포트 3개가 나열되었고 심볼릭 링크 1개와 Rally가 아닌 파일 1개는 건너뜀. Docker Compose 마운트와 `.mcpb` 디렉터리 항목은 **⚠️ Live unverified** |
+| `rally task detailed`, 두 `rally task report` 결과 비교 | `get_rally_report_analysis` | ✅ | `RALLY_REPORT_DIR` 필요. `get_rally_report_list`가 반환한 이름만 받으며 경로와 URL은 거부함. JSON(`rally task report --json`)을 먼저 읽고 JSON이 없을 때만 HTML을 읽음. 오류별로 묶은 실패와 traceback, 추정(heuristic)한 cloud / task_or_client / unknown 구분, workload별 결과, 성능 이상치, `baseline`을 주면 비교 결과를 반환함. 필터 `workload`, `service`, `status`, `task`, `format`은 markdown 또는 json. 자격 증명처럼 보이는 값만 가리며, 출력이 줄면 빠진 내용을 알림. 2026-12-07 추가. 2026-12-07 targeted check(같은 조건): JSON과 HTML 리포트, 실패만 보기 필터, `service` 필터, workload 하나의 상세, baseline 비교가 결과를 반환했고, 경로, URL, Rally가 아닌 파일은 오류를 반환함. Docker Compose 마운트와 `.mcpb` 디렉터리 항목은 **⚠️ Live unverified** |
 
 ---
 

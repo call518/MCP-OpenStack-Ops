@@ -46,6 +46,8 @@ Desktop이 `mcp-remote` 브리지만 시작합니다. MCP 서버는 같은 컴�
    참고하세요. **Max items per list call**은 100이며, 컨텍스트가 작은 모델이면
    낮추세요. **Max instances per filtered action**은 100이며, 필터를 쓰는
    `set_instance` 호출이 이보다 많은 인스턴스와 일치하면 아무 작업 없이 거부됩니다.
+   **Rally report directory**는 선택이며, Rally task 리포트 폴더를 고르면
+   [Rally 리포트 도구](configuration.ko.md#rally-리포트-분석) 두 개가 추가됩니다.
 
 Claude Desktop은 비밀번호를 `claude_desktop_config.json`에 쓰지 않고 민감한 값으로
 따로 저장합니다. 번들에는 소스, `pyproject.toml`, `uv.lock`이 들어 있고, Claude
@@ -121,7 +123,9 @@ uvx mcp-openstack-ops --help
         "ALLOW_MODIFY_OPERATIONS": "false",
         "ALLOW_CROSS_PROJECT_READ": "false",
         "LIST_MAX_LIMIT": "100",
-        "INSTANCE_FILTER_MAX_MATCHES": "100"
+        "INSTANCE_FILTER_MAX_MATCHES": "100",
+        "RALLY_REPORT_DIR": "",
+        "RALLY_REPORT_MAX_BYTES": "67108864"
       }
     }
   }
@@ -190,7 +194,9 @@ Windows에서는 명령에 `C:\work\MCP-OpenStack-Ops` 같은 Windows 경로를 
         "ALLOW_MODIFY_OPERATIONS": "false",
         "ALLOW_CROSS_PROJECT_READ": "false",
         "LIST_MAX_LIMIT": "100",
-        "INSTANCE_FILTER_MAX_MATCHES": "100"
+        "INSTANCE_FILTER_MAX_MATCHES": "100",
+        "RALLY_REPORT_DIR": "",
+        "RALLY_REPORT_MAX_BYTES": "67108864"
       }
     }
   }

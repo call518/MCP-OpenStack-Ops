@@ -32,6 +32,25 @@ def instance_filter_max_matches() -> int:
                                 DEFAULT_INSTANCE_FILTER_MAX_MATCHES)
 
 
+DEFAULT_RALLY_REPORT_MAX_BYTES = 64 * 1024 * 1024
+
+
+def rally_report_dir() -> str:
+    """Directory of Rally task reports: RALLY_REPORT_DIR, or '' when unset.
+
+    The Rally report tools are registered only when this is set at server
+    start. The value is not checked here; the tools report a missing or
+    unreadable directory when they are called.
+    """
+    return os.environ.get('RALLY_REPORT_DIR', '').strip()
+
+
+def rally_report_max_bytes() -> int:
+    """Largest Rally report file the Rally report tools read."""
+    return positive_int_setting('RALLY_REPORT_MAX_BYTES',
+                                DEFAULT_RALLY_REPORT_MAX_BYTES)
+
+
 ENDPOINT_SOURCES = ('configured', 'catalog')
 ENDPOINT_INTERFACES = ('public', 'internal', 'admin')
 

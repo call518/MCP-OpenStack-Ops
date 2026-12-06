@@ -62,6 +62,8 @@ them. Multi-user mode also answers with JSON instead of an event stream.
 | `ALLOW_CROSS_PROJECT_READ` | Enable `all_projects=true` on supported list tools | `false` | Exposes the feature only; OpenStack policy decides access. Advanced; see the [cross-project reads guide](cross-project-guide.md) |
 | `LIST_MAX_LIMIT` | Most items one call of any list tool returns; each tool's `limit` (default 50) is capped by it, and `get_instance` and `get_instance_details` with `all_instances=true` use it as their default | `100` | Positive integer. One instance row is roughly 300-400 tokens; lower it for small-context models, which then read further pages with `marker`. An invalid value makes list calls fail |
 | `INSTANCE_FILTER_MAX_MATCHES` | Most instances a filter-based `set_instance` call may act on (`name_contains`, `status`, `flavor_contains`, `image_contains`) | `100` | Positive integer. More matches are refused without acting on any instance; an invalid value makes such calls fail. Independent of `LIST_MAX_LIMIT`: matches are collected in one internal listing |
+| `RALLY_REPORT_DIR` | Directory of Rally task reports for the optional `get_rally_report_list` and `get_rally_report_analysis` tools | Empty | Read at server start: empty means the two tools are not registered. Must be in the server's environment, not only in a source checkout's `.env`; see [Rally report analysis](#rally-report-analysis) |
+| `RALLY_REPORT_MAX_BYTES` | Largest Rally report file the Rally report tools read | `67108864` (64 MiB) | Positive integer. A larger file is refused; an invalid value makes the Rally report calls fail |
 | `FASTMCP_TYPE` | Transport type | `stdio` | Rarely needed to change |
 | `FASTMCP_HOST` | HTTP host address | `127.0.0.1` | For HTTP mode only |
 | `FASTMCP_PORT` | HTTP port number | `8080` | For HTTP mode only |
@@ -87,15 +89,15 @@ fall into four groups:
 | Group | Variables | If omitted |
 | --- | --- | --- |
 | Required | `OS_AUTH_HOST`, `OS_AUTH_PORT`, `OS_PROJECT_NAME`, `OS_USERNAME`, `OS_PASSWORD` | The server starts, but every OpenStack tool call fails with `Missing required OpenStack environment variables` |
-| Optional | `OS_AUTH_PROTOCOL`, `OS_CACERT`, `OS_USER_DOMAIN_NAME`, `OS_PROJECT_DOMAIN_NAME`, `OS_REGION_NAME`, `OS_IDENTITY_API_VERSION`, `OS_ENDPOINT_SOURCE`, `OS_INTERFACE`, `OS_COMPUTE_PORT`, `OS_NETWORK_PORT`, `OS_VOLUME_PORT`, `OS_IMAGE_PORT`, `OS_PLACEMENT_PORT`, `OS_HEAT_STACK_PORT`, `MCP_LOG_LEVEL`, `ALLOW_MODIFY_OPERATIONS`, `ALLOW_CROSS_PROJECT_READ`, `LIST_MAX_LIMIT`, `INSTANCE_FILTER_MAX_MATCHES` | The default in [Environment Variables](#environment-variables) applies |
+| Optional | `OS_AUTH_PROTOCOL`, `OS_CACERT`, `OS_USER_DOMAIN_NAME`, `OS_PROJECT_DOMAIN_NAME`, `OS_REGION_NAME`, `OS_IDENTITY_API_VERSION`, `OS_ENDPOINT_SOURCE`, `OS_INTERFACE`, `OS_COMPUTE_PORT`, `OS_NETWORK_PORT`, `OS_VOLUME_PORT`, `OS_IMAGE_PORT`, `OS_PLACEMENT_PORT`, `OS_HEAT_STACK_PORT`, `MCP_LOG_LEVEL`, `ALLOW_MODIFY_OPERATIONS`, `ALLOW_CROSS_PROJECT_READ`, `LIST_MAX_LIMIT`, `INSTANCE_FILTER_MAX_MATCHES`, `RALLY_REPORT_DIR`, `RALLY_REPORT_MAX_BYTES` | The default in [Environment Variables](#environment-variables) applies |
 | Not used over stdio | `FASTMCP_TYPE`, `FASTMCP_HOST`, `FASTMCP_PORT`, `REMOTE_AUTH_ENABLE`, `REMOTE_SECRET_KEY`, `MCP_MULTI_USER`, `MCP_MULTI_USER_ALLOW_INSECURE_HTTP`, the Docker Compose keys, `PYTHONPATH` | Leave them out. The `--type stdio` argument selects the transport; `MCP_MULTI_USER=true` stops the server from starting, because multi-user mode requires `streamable-http` |
 | Not read by the server | `OS_HEAT_STACK_CFN_PORT`, `OS_TENANT_NAME`, `OS_ENDPOINT_TYPE`, `OS_AUTH_PLUGIN` | No effect |
 
 The client examples list every required and optional variable, with the
 optional ones set to their defaults, so you only change the values your cloud
 needs. An invalid `OS_ENDPOINT_SOURCE` or `OS_INTERFACE` stops the server at
-startup; an invalid `LIST_MAX_LIMIT` or `INSTANCE_FILTER_MAX_MATCHES` makes the
-calls that use it fail.
+startup; an invalid `LIST_MAX_LIMIT`, `INSTANCE_FILTER_MAX_MATCHES` or
+`RALLY_REPORT_MAX_BYTES` makes the calls that use it fail.
 
 Put every value in the client configuration. A server run from a source
 checkout also reads the clone's `.env` when it first connects to OpenStack; that
@@ -126,8 +128,8 @@ file named by `MCPO_CONFIG_FILE`. If they disagree, the server answers MCPO with
 
 These keys do not depend on the mode: `FASTMCP_TYPE=streamable-http` (always
 for Compose), `OS_AUTH_HOST`, `OS_AUTH_PORT`, `OS_REGION_NAME`,
-`OS_ENDPOINT_SOURCE`, `OS_INTERFACE`, the service ports, `ALLOW_MODIFY_OPERATIONS`, `ALLOW_CROSS_PROJECT_READ`, `LIST_MAX_LIMIT`
-and `INSTANCE_FILTER_MAX_MATCHES`.
+`OS_ENDPOINT_SOURCE`, `OS_INTERFACE`, the service ports, `ALLOW_MODIFY_OPERATIONS`, `ALLOW_CROSS_PROJECT_READ`, `LIST_MAX_LIMIT`,
+`INSTANCE_FILTER_MAX_MATCHES`, `RALLY_REPORT_DIR` and `RALLY_REPORT_MAX_BYTES`.
 
 - A shared OpenWebUI used by several people should use mode 1 or 2. MCPO sends
   one fixed header set, so in modes 3 and 4 every OpenWebUI user acts as the one
@@ -138,6 +140,43 @@ and `INSTANCE_FILTER_MAX_MATCHES`.
 - The Claude Desktop extension bundle does not use this table; it takes its
   settings from the extension form ([Claude Desktop guide](claude-desktop-guide.md)).
   Other stdio clients use [Local stdio clients](#local-stdio-clients).
+
+## Rally report analysis
+
+The optional tools `get_rally_report_list` and `get_rally_report_analysis` analyze
+[Rally](https://rally.readthedocs.io/) task reports: SLA failures with their
+errors and tracebacks, durations per atomic action, and comparisons between
+runs. They read files only; they call no OpenStack API and do not run Rally.
+
+**Reports.** Write each report in one or both formats, with the same name, into
+one directory:
+
+```bash
+rally task report <task-uuid> --out /var/www/html/<name>.html
+rally task report <task-uuid> --json --out /var/www/html/<name>.json
+```
+
+A report with both files is listed once, and the JSON file is analyzed: it
+keeps per-iteration data, workload UUIDs and context errors that the HTML page
+lacks. An HTML-only report is still analyzed, without those parts. The HTML
+reading was checked with Rally 5.2.0 reports.
+
+**What the tools read.** Only regular files directly in `RALLY_REPORT_DIR`
+whose names end in `.json` or `.html`. Subdirectories, hidden files and
+symbolic links are skipped, and files that are not Rally reports are counted
+but not shown. The tools take a report name that `get_rally_report_list` returned,
+never a path or URL. See [Rally report files](security.md#rally-report-files)
+for what this exposes.
+
+**Setup.** The server decides at start whether to register the two tools, so
+restart it after changing `RALLY_REPORT_DIR`.
+
+| Installation | Steps |
+| --- | --- |
+| Docker Compose | In `docker-compose.yml`, uncomment the `mcp-server` volume `/var/www/html:/rally-reports:ro` and change the host side to your report directory. In `.env`, set `RALLY_REPORT_DIR=/rally-reports`, the path inside the container. Then run `docker compose up -d --force-recreate mcp-server` |
+| Claude Desktop extension bundle | Choose the directory in the extension's **Rally report directory** field |
+| Claude Desktop (`uvx` or source checkout), Codex | Add `RALLY_REPORT_DIR` to the server's `env` in the client configuration. A source checkout reads `.env` only when it first connects to OpenStack, which is after the tools are registered, so a value only in `.env` has no effect |
+| HTTP server started by hand | Export `RALLY_REPORT_DIR` before starting the server |
 
 ## OpenStack endpoint topology
 

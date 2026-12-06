@@ -286,6 +286,21 @@ Results are allocations, quotas, and capacity, not measured utilization.
 
 **Flow:** Before `set_alarms(action="create")`, confirm the metric exists on the resource with `get_gnocchi_metrics(resource_id=UUID)`. Aodh accepts nonexistent resources and uncollected metrics such as the default `cpu_util`, and such alarms stay `insufficient data`. Never rely on the `cpu_util` default: for CPU percentage alarms, pass `metric="cpu"`, `aggregation_method="rate:mean"`, and `threshold = percent / 100 × granularity × 10^9 × vCPUs` (80% of 1 vCPU at 300 s = 2.4e11). A new alarm is `insufficient data` until evaluated, which can take several minutes; report the returned state, not an assumed one.
 
+### 🧪 Rally task reports (opt-in)
+
+```
+"List the Rally reports"
+"Analyze the latest Rally report"
+"Why did the failed workloads in kolla-single-full-20261207-005448 fail?"
+"Show the Octavia workloads of that report"
+"Show the details of NovaServers.boot_and_delete_server#1"
+"Compare that report with kolla-single-full-20261206-215658"
+```
+
+**Tools used:** `get_rally_report_list()`, `get_rally_report_analysis()` (registered only when the server sets `RALLY_REPORT_DIR`; see [Rally report analysis](configuration.md#rally-report-analysis))
+
+**Flow:** Get report names with `get_rally_report_list()`, then call `get_rally_report_analysis(report=name)`. Narrow a large report with `service` (a scenario prefix such as `Octavia`) or `status="failed"`, and read one workload with `workload=` set to a key from the result's workload table (`<scenario>#<n>`). Pass `baseline=` with another report name to compare runs. The tools read report files only and call no OpenStack API; the cloud / task_or_client / unknown side of a failure is a heuristic, not a diagnosis. Report when the output says it was shortened.
+
 ### 🛠️ Troubleshooting
 
 ```

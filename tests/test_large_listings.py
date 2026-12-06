@@ -148,12 +148,16 @@ NOT_LISTS = {
     'get_load_balancer_status': 'status tree of one load balancer',
     'get_project_details': 'one project with counts',
     'get_quota': 'quota limits and usage counts',
+    'get_rally_report_analysis': 'analysis of one Rally report file',
     'get_resource_monitoring': 'aggregated usage',
     'get_secret_acl': 'ACL of one secret or container',
     'get_server_events': 'events of one instance; limit caps them',
     'get_server_volumes': 'volumes attached to one instance',
     'get_usage_statistics': 'aggregated usage',
 }
+# List tools over local files, not OpenStack; they page in memory with Page
+# and are tested in their own test module.
+LOCAL_PAGED = {'get_rally_report_list': 'tests/test_rally_reports.py'}
 # Tools backed by REST calls the SDK fake does not model; their REST listing
 # is replaced (see _install_rest_sources) and the SDK call checks skip them.
 REST_BACKED = {'get_alarms', 'get_gnocchi_metrics', 'get_gnocchi_resources',
@@ -399,7 +403,7 @@ def _item_id(item: Any) -> Any:
 
 
 def test_every_read_tool_is_classified():
-    classified = set(PAGED) | set(PAGED_MULTI) | set(NOT_LISTS)
+    classified = set(PAGED) | set(PAGED_MULTI) | set(NOT_LISTS) | set(LOCAL_PAGED)
     assert set(TOOLS) - classified == set(), 'classify new read tools here'
     assert classified - set(TOOLS) == set(), 'remove deleted tools here'
     assert API_PAGED <= set(PAGED)
@@ -552,7 +556,7 @@ def test_foreign_marker_is_rejected_by_memory_paging(cloud_factory):
 
 
 def test_paged_tools_take_the_page_parameters():
-    for tool in set(PAGED) | set(PAGED_MULTI):
+    for tool in set(PAGED) | set(PAGED_MULTI) | set(LOCAL_PAGED):
         params = inspect.signature(TOOLS[tool]).parameters
         assert {'limit', 'marker', 'include_total_count'} <= params.keys(), tool
         assert not {'offset', 'include_all'} & params.keys(), tool

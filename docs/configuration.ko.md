@@ -61,6 +61,8 @@ Options:
 | `ALLOW_CROSS_PROJECT_READ` | 지원하는 목록 도구에서 `all_projects=true` 허용 | `false` | 기능만 켜며, 허용 여부는 OpenStack 정책이 판단. 고급 기능. [cross-project 조회 가이드](cross-project-guide.ko.md) 참고 |
 | `LIST_MAX_LIMIT` | 모든 목록 도구가 한 번 호출에 반환하는 최대 항목 수. 각 도구의 `limit`(기본값 50)이 이 값을 넘지 못하며, `all_instances=true`인 `get_instance`와 `get_instance_details`는 이 값을 기본값으로 씀 | `100` | 양의 정수. 인스턴스 한 건은 대략 300~400 토큰이므로, 컨텍스트가 작은 모델이면 낮추고 다음 페이지는 `marker`로 읽음. 잘못된 값이면 목록 호출이 실패 |
 | `INSTANCE_FILTER_MAX_MATCHES` | 필터(`name_contains`, `status`, `flavor_contains`, `image_contains`)를 쓰는 `set_instance` 호출이 작업할 수 있는 최대 인스턴스 수 | `100` | 양의 정수. 더 많이 일치하면 어떤 인스턴스에도 작업하지 않고 거부. 잘못된 값이면 이런 호출이 실패. `LIST_MAX_LIMIT`와 무관하며, 일치 항목은 내부에서 한 번의 목록 조회로 모음 |
+| `RALLY_REPORT_DIR` | 선택 도구 `get_rally_report_list`, `get_rally_report_analysis`가 읽을 Rally task 리포트 디렉터리 | 비어 있음 | 서버 시작 시 읽음. 비어 있으면 두 도구를 등록하지 않음. 소스 체크아웃의 `.env`에만 두면 안 되고 서버 환경 변수로 줘야 함. [Rally 리포트 분석](#rally-리포트-분석) 참고 |
+| `RALLY_REPORT_MAX_BYTES` | Rally 리포트 도구가 읽는 리포트 파일의 최대 크기 | `67108864` (64 MiB) | 양의 정수. 더 큰 파일은 거부. 잘못된 값이면 Rally 리포트 호출이 실패 |
 | `FASTMCP_TYPE` | 전송 방식 | `stdio` | 바꿀 일이 거의 없음 |
 | `FASTMCP_HOST` | HTTP 호스트 주소 | `127.0.0.1` | HTTP 모드 전용 |
 | `FASTMCP_PORT` | HTTP 포트 번호 | `8080` | HTTP 모드 전용 |
@@ -85,14 +87,15 @@ Claude Desktop([Claude Desktop 가이드](claude-desktop-guide.ko.md)의 방법 
 | 묶음 | 변수 | 생략하면 |
 | --- | --- | --- |
 | 필수 | `OS_AUTH_HOST`, `OS_AUTH_PORT`, `OS_PROJECT_NAME`, `OS_USERNAME`, `OS_PASSWORD` | 서버는 시작되지만 모든 OpenStack 도구 호출이 `Missing required OpenStack environment variables`로 실패 |
-| 선택 | `OS_AUTH_PROTOCOL`, `OS_CACERT`, `OS_USER_DOMAIN_NAME`, `OS_PROJECT_DOMAIN_NAME`, `OS_REGION_NAME`, `OS_IDENTITY_API_VERSION`, `OS_ENDPOINT_SOURCE`, `OS_INTERFACE`, `OS_COMPUTE_PORT`, `OS_NETWORK_PORT`, `OS_VOLUME_PORT`, `OS_IMAGE_PORT`, `OS_PLACEMENT_PORT`, `OS_HEAT_STACK_PORT`, `MCP_LOG_LEVEL`, `ALLOW_MODIFY_OPERATIONS`, `ALLOW_CROSS_PROJECT_READ`, `LIST_MAX_LIMIT`, `INSTANCE_FILTER_MAX_MATCHES` | [환경 변수](#환경-변수)의 기본값이 적용됨 |
+| 선택 | `OS_AUTH_PROTOCOL`, `OS_CACERT`, `OS_USER_DOMAIN_NAME`, `OS_PROJECT_DOMAIN_NAME`, `OS_REGION_NAME`, `OS_IDENTITY_API_VERSION`, `OS_ENDPOINT_SOURCE`, `OS_INTERFACE`, `OS_COMPUTE_PORT`, `OS_NETWORK_PORT`, `OS_VOLUME_PORT`, `OS_IMAGE_PORT`, `OS_PLACEMENT_PORT`, `OS_HEAT_STACK_PORT`, `MCP_LOG_LEVEL`, `ALLOW_MODIFY_OPERATIONS`, `ALLOW_CROSS_PROJECT_READ`, `LIST_MAX_LIMIT`, `INSTANCE_FILTER_MAX_MATCHES`, `RALLY_REPORT_DIR`, `RALLY_REPORT_MAX_BYTES` | [환경 변수](#환경-변수)의 기본값이 적용됨 |
 | stdio에서 쓰지 않음 | `FASTMCP_TYPE`, `FASTMCP_HOST`, `FASTMCP_PORT`, `REMOTE_AUTH_ENABLE`, `REMOTE_SECRET_KEY`, `MCP_MULTI_USER`, `MCP_MULTI_USER_ALLOW_INSECURE_HTTP`, Docker Compose 키, `PYTHONPATH` | 넣지 마세요. 전송 방식은 `--type stdio` 인자가 정합니다. 다중 사용자 모드는 `streamable-http`가 필요하므로 `MCP_MULTI_USER=true`이면 서버가 시작되지 않음 |
 | 서버가 읽지 않음 | `OS_HEAT_STACK_CFN_PORT`, `OS_TENANT_NAME`, `OS_ENDPOINT_TYPE`, `OS_AUTH_PLUGIN` | 효과 없음 |
 
 클라이언트 예시에는 필수 변수와 선택 변수를 모두 넣었고, 선택 변수는 기본값으로
 채웠습니다. 클라우드에 맞게 바꿔야 하는 값만 고치면 됩니다. `OS_ENDPOINT_SOURCE`나
-`OS_INTERFACE`가 잘못된 값이면 서버가 시작 단계에서 멈추고, `LIST_MAX_LIMIT`나
-`INSTANCE_FILTER_MAX_MATCHES`가 잘못된 값이면 그 값을 쓰는 호출이 실패합니다.
+`OS_INTERFACE`가 잘못된 값이면 서버가 시작 단계에서 멈추고, `LIST_MAX_LIMIT`,
+`INSTANCE_FILTER_MAX_MATCHES`, `RALLY_REPORT_MAX_BYTES`가 잘못된 값이면 그 값을 쓰는
+호출이 실패합니다.
 
 모든 값은 클라이언트 설정에 넣으세요. 소스 체크아웃에서 실행한 서버는 OpenStack에 처음
 연결할 때 복제본의 `.env`도 읽습니다. 그 파일은 `env`에 없는 변수만 채우며, `env`의
@@ -124,7 +127,7 @@ OpenWebUI에는 OpenStack 도구가 하나도 나오지 않습니다.
 `OS_AUTH_HOST`, `OS_AUTH_PORT`, `OS_REGION_NAME`, `OS_ENDPOINT_SOURCE`,
 `OS_INTERFACE`, 서비스 포트,
 `ALLOW_MODIFY_OPERATIONS`, `ALLOW_CROSS_PROJECT_READ`, `LIST_MAX_LIMIT`,
-`INSTANCE_FILTER_MAX_MATCHES`.
+`INSTANCE_FILTER_MAX_MATCHES`, `RALLY_REPORT_DIR`, `RALLY_REPORT_MAX_BYTES`.
 
 - 여러 사람이 함께 쓰는 OpenWebUI는 모드 1이나 2를 사용합니다. MCPO는 고정된 헤더
   한 벌만 보내므로, 모드 3과 4에서는 모든 OpenWebUI 사용자가 MCPO 파일에 든
@@ -135,6 +138,41 @@ OpenWebUI에는 OpenStack 도구가 하나도 나오지 않습니다.
 - Claude Desktop 확장 번들은 이 표를 쓰지 않고 확장 설정 화면에서 값을 받습니다
   ([Claude Desktop 가이드](claude-desktop-guide.ko.md)). 다른 stdio 클라이언트는
   [로컬 stdio 클라이언트](#로컬-stdio-클라이언트)를 참고하세요.
+
+## Rally 리포트 분석
+
+선택 도구 `get_rally_report_list`와 `get_rally_report_analysis`는
+[Rally](https://rally.readthedocs.io/) task 리포트를 분석합니다. SLA 실패와 그 오류·traceback, atomic action별 소요 시간,
+실행 간 비교를 보여 줍니다. 파일만 읽으며, OpenStack API를 호출하지 않고 Rally를
+실행하지도 않습니다.
+
+**리포트.** 리포트마다 한 형식 또는 두 형식을 같은 이름으로 한 디렉터리에 씁니다.
+
+```bash
+rally task report <task-uuid> --out /var/www/html/<name>.html
+rally task report <task-uuid> --json --out /var/www/html/<name>.json
+```
+
+두 파일이 모두 있는 리포트는 한 번만 표시되고 JSON 파일을 분석합니다. JSON에는
+HTML 페이지에 없는 iteration별 데이터, 워크로드 UUID, context 오류가 들어 있습니다.
+HTML만 있는 리포트도 이 부분을 뺀 채 분석합니다. HTML 읽기는 Rally 5.2.0 리포트로
+확인했습니다.
+
+**도구가 읽는 것.** `RALLY_REPORT_DIR` 바로 아래에 있고 이름이 `.json`이나 `.html`로
+끝나는 일반 파일만 읽습니다. 하위 디렉터리, 숨김 파일, 심볼릭 링크는 건너뛰고,
+Rally 리포트가 아닌 파일은 개수만 세고 표시하지 않습니다. 도구는
+`get_rally_report_list`가 돌려준 리포트 이름만 받으며 경로나 URL은 받지 않습니다. 이로써
+노출되는 범위는 [Rally 리포트 파일](security.ko.md#rally-리포트-파일)을 참고하세요.
+
+**설정.** 두 도구의 등록 여부는 서버가 시작할 때 정하므로, `RALLY_REPORT_DIR`를
+바꾼 뒤에는 서버를 다시 시작하세요.
+
+| 설치 방식 | 절차 |
+| --- | --- |
+| Docker Compose | `docker-compose.yml`에서 `mcp-server`의 볼륨 `/var/www/html:/rally-reports:ro` 주석을 풀고 호스트 쪽 경로를 리포트 디렉터리로 바꿉니다. `.env`에는 컨테이너 안 경로인 `RALLY_REPORT_DIR=/rally-reports`를 설정합니다. 그다음 `docker compose up -d --force-recreate mcp-server`를 실행합니다 |
+| Claude Desktop 확장 번들 | 확장 설정의 **Rally report directory** 항목에서 디렉터리를 고릅니다 |
+| Claude Desktop(`uvx` 또는 소스 체크아웃), Codex | 클라이언트 설정에서 서버의 `env`에 `RALLY_REPORT_DIR`를 추가합니다. 소스 체크아웃은 OpenStack에 처음 연결할 때에야 `.env`를 읽고, 이는 도구 등록 뒤이므로 `.env`에만 둔 값은 효과가 없습니다 |
+| 직접 시작한 HTTP 서버 | 서버를 시작하기 전에 `RALLY_REPORT_DIR`를 export합니다 |
 
 ## OpenStack endpoint 구성
 

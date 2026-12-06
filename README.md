@@ -32,7 +32,7 @@ instances are stopped?" into OpenStack API calls and returns the results.
   checks resource ownership.
 - **Broad coverage**: 128 tools (72 read-only, 56 management) for Nova,
   Neutron, Cinder, Glance, Keystone, Heat, Octavia, Barbican, and Gnocchi/Aodh
-  telemetry.
+  telemetry, plus two opt-in read-only tools that analyze Rally task reports.
 
 For an AI-generated walkthrough of the code, see
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/call518/MCP-OpenStack-Ops).
@@ -227,6 +227,7 @@ MCP-OpenStack-Ops is listed on [Glama](https://glama.ai/mcp/servers/call518/MCP-
 - ✅ **Load Balancer Management**: Octavia tools cover listeners, pools, members, health monitors, flavors, quotas, and amphora operations with the same safety gates. `TERMINATED_HTTPS` listeners take certificates stored in Barbican, and pools support non-terminated HTTPS (TLS passthrough) and backend re-encryption, including client authentication (mTLS).
 - ✅ **Barbican Secrets Without Payloads**: Barbican tools manage secret metadata, containers, key-generation orders, ACLs and self-signed TLS certificates. Secret payloads are never accepted or returned, so key material cannot reach the LLM; register your own certificates outside MCP ([Barbican and TLS guide](docs/barbican-tls-guide.md)).
 - ✅ **Connection & Deployment Flexibility**: Connection caching, configurable service endpoints, Docker packaging, a Claude Desktop extension, and both `stdio`/`streamable-http` transports support proxy/bastion and multi-project setups.
+- 🧪 **Rally Report Analysis (opt-in)**: With `RALLY_REPORT_DIR` set, `get_rally_report_list` and `get_rally_report_analysis` read Rally task reports (JSON, or HTML when no JSON exists) and return why workloads failed, with tracebacks, slow or unstable actions, and a comparison with an earlier run. They call no OpenStack API; see [Rally report analysis](docs/configuration.md#rally-report-analysis).
 - 🧭 **Advanced: Cross-Project Reads**: Administrators can ask about every project at once ("List VMs per project"), and operators can give read-only, cloud-wide views to non-admin teams through OpenStack policy. Off by default; see the [cross-project reads guide](docs/cross-project-guide.md).
 
 ## Safety and security
@@ -306,6 +307,8 @@ To change the SDK version for an older release, see
 > To test the OpenStack cloud itself (service functions and API performance)
 > before or after connecting MCP clients, see the separate
 > [Rally-OpenStack-BMT](https://github.com/call518/Rally-OpenStack-BMT) project.
+> This server can analyze the Rally reports it writes with two opt-in tools; see
+> [Rally report analysis](docs/configuration.md#rally-report-analysis).
 
 ---
 
@@ -337,7 +340,8 @@ the marker or the paged request fails (an HTTP error, or the SDK stopping an
 endless loop because the server ignores `limit`), that call lists everything and
 pages it in the server. The other 15 list tools (substring search, sorted or
 merged listings, hypervisor totals, REST calls or SDK calls without paging)
-always list everything and page in the server. `total_count` counts only the
+always list everything and page in the server, as does the opt-in
+`get_rally_report_list`, which lists report files. `total_count` counts only the
 items the tool shows. A page can hold fewer items than `limit` when the tool filters the API
 page. Before 2026-12-04 most list tools returned every item; `offset` and
 `include_all` are removed. 2026-12-04 UTC live check (Kolla 2026.2 lab,
@@ -752,6 +756,18 @@ the credential read across projects; see the
 | `openstack image list` (administrator, every project) | `get_image_detail_list` (`all_projects=true`) | ✅ | Requires `ALLOW_CROSS_PROJECT_READ=true`. Glance has no all-projects flag and returns other projects' private images only to administrators, while public images are visible to everyone; a result without another project's non-public image carries `scope.warning`. 2026-11-14 targeted check: administrator listed images of three projects; a `member` received its own and public images with the warning |
 | `openstack stack list --all-projects` | `get_heat_stacks` (`all_projects=true`) | ✅ | Requires `ALLOW_CROSS_PROJECT_READ=true`; sends Heat's `global_tenant` query. Heat's default `stacks:global_index` policy is `deny_everybody`, so the request returns a policy-denial error even for administrators unless the operator changes that policy. 2026-11-14 targeted check: administrator and `member` both received the policy-denial error; after `stacks:global_index` was allowed for a dedicated role, a `member` with that role listed stacks of two projects |
 | `openstack loadbalancer list` (administrator, every project) | `get_load_balancer_list` (`all_projects=true`) | ✅ | Requires `ALLOW_CROSS_PROJECT_READ=true`. Octavia narrows an unauthorized request to the caller's project, so a current-project-only result carries `result.scope.warning`; the scope covers every page. 2026-11-14 targeted check: administrator listed load balancers of two projects; a `member` received only its own with the warning |
+
+### 12. 🧪 **Rally task reports (opt-in)**
+
+Off by default. These tools exist only when the server process sets
+`RALLY_REPORT_DIR`; they read Rally task report files from that directory and
+call no OpenStack API. See [Rally report analysis](docs/configuration.md#rally-report-analysis)
+and [Rally report files](docs/security.md#rally-report-files).
+
+| OpenStack CLI Command | MCP Tool | Status | Notes |
+|---------------------|---------|------|------|
+| Listing files written by `rally task report` (no Rally CLI equivalent) | `get_rally_report_list` | ✅ | Requires `RALLY_REPORT_DIR`. Lists report names, newest first, with their JSON and HTML files, one page at a time like other list tools (`limit`, `marker`, `include_total_count`); skips subdirectories, hidden files, symbolic links and files that are not Rally reports (counted only). Added on 2026-12-07. 2026-12-07 targeted check (in-process MCP client from the same working tree, Rally 5.2.0 reports from the Kolla lab): three reports were listed, and one symbolic link and one non-Rally file were skipped. Docker Compose mounts and the `.mcpb` directory field are **⚠️ Live unverified** |
+| `rally task detailed`; comparing two `rally task report` outputs | `get_rally_report_analysis` | ✅ | Requires `RALLY_REPORT_DIR`. Takes only a name from `get_rally_report_list`; paths and URLs are refused. Reads JSON (`rally task report --json`) first and HTML only when no JSON exists. Returns failures grouped by error with tracebacks, a heuristic cloud / task_or_client / unknown side, per-workload results, performance outliers, and with `baseline` a comparison; filters `workload`, `service`, `status`, `task`; `format` markdown or json. Only credential-like values are masked, and shortened output says what was left out. Added on 2026-12-07. 2026-12-07 targeted check (same conditions): JSON and HTML reports, a failed-only filter, a `service` filter, one workload's detail and a baseline comparison returned results; a path, a URL and a non-Rally file returned errors. Docker Compose mounts and the `.mcpb` directory field are **⚠️ Live unverified** |
 
 ---
 

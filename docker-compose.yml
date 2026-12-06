@@ -26,6 +26,8 @@ services:
       - ./.env:/app/.env:ro
       # Uncomment the line below to mount SSL CA certificate for HTTPS OpenStack connections
       # - /path/to/your/ca-cert.pem:/etc/ssl/certs/openstack-ca.pem:ro
+      # Uncomment to analyze Rally task reports; also set RALLY_REPORT_DIR=/rally-reports in .env
+      # - /var/www/html:/rally-reports:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped

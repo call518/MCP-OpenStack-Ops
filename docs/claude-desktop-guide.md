@@ -48,6 +48,8 @@ not have this file.
    **Max items per list call** is 100; lower it for a small-context model.
    **Max instances per filtered action** is 100; a filter-based `set_instance`
    call that matches more instances is refused without any action.
+   **Rally report directory** is optional; choose a folder of Rally task
+   reports to add the two [Rally report tools](configuration.md#rally-report-analysis).
 
 Claude Desktop stores the password as a sensitive value instead of writing it
 to `claude_desktop_config.json`. The bundle contains the source, `pyproject.toml`,
@@ -125,7 +127,9 @@ same version on every computer, use an exact version such as
         "ALLOW_MODIFY_OPERATIONS": "false",
         "ALLOW_CROSS_PROJECT_READ": "false",
         "LIST_MAX_LIMIT": "100",
-        "INSTANCE_FILTER_MAX_MATCHES": "100"
+        "INSTANCE_FILTER_MAX_MATCHES": "100",
+        "RALLY_REPORT_DIR": "",
+        "RALLY_REPORT_MAX_BYTES": "67108864"
       }
     }
   }
@@ -197,7 +201,9 @@ differ from option 2:
         "ALLOW_MODIFY_OPERATIONS": "false",
         "ALLOW_CROSS_PROJECT_READ": "false",
         "LIST_MAX_LIMIT": "100",
-        "INSTANCE_FILTER_MAX_MATCHES": "100"
+        "INSTANCE_FILTER_MAX_MATCHES": "100",
+        "RALLY_REPORT_DIR": "",
+        "RALLY_REPORT_MAX_BYTES": "67108864"
       }
     }
   }

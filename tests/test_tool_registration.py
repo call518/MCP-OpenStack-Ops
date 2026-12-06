@@ -149,7 +149,9 @@ asyncio.run(verify())
     result = subprocess.run(
         [sys.executable, '-c', script], check=False,
         cwd=Path(__file__).resolve().parents[1],
-        env={**os.environ, 'ALLOW_MODIFY_OPERATIONS': str(enabled).lower()},
+        # RALLY_REPORT_DIR adds two read tools; the count below excludes them.
+        env={**os.environ, 'ALLOW_MODIFY_OPERATIONS': str(enabled).lower(),
+             'RALLY_REPORT_DIR': ''},
         capture_output=True, text=True, timeout=60,
     )
     assert result.returncode == 0, result.stderr

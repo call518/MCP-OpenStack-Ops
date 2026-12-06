@@ -329,6 +329,17 @@ def conditional_tool(func):
 # not a guard: ALLOW_MODIFY_OPERATIONS still decides whether set_* exist.
 READ_ONLY_TOOL = {"readOnlyHint": True}
 
+
+def rally_report_tool(func):
+    """Register a read-only Rally report tool only when RALLY_REPORT_DIR is set.
+
+    Like ALLOW_MODIFY_OPERATIONS, the server's environment at start decides;
+    without the setting the server reads no files outside its configuration.
+    """
+    if settings.rally_report_dir():
+        return mcp.tool(annotations=READ_ONLY_TOOL)(func)
+    return func
+
 from .tools import register_all_tools
 
 # Register all MCP tool implementations

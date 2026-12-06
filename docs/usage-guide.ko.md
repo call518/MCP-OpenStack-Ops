@@ -284,6 +284,21 @@ web-01 VM(웹서버)으로 새 기준 이미지를 만들어서 TLS 종료형 LB
 
 **흐름:** `set_alarms(action="create")` 전에 `get_gnocchi_metrics(resource_id=UUID)`로 그 리소스에 지표가 있는지 확인합니다. Aodh는 존재하지 않는 리소스나 기본값 `cpu_util`처럼 수집되지 않는 지표도 받아 주며, 그런 알람은 계속 `insufficient data` 상태로 남습니다. `cpu_util` 기본값에 기대지 마세요. CPU 백분율 알람에는 `metric="cpu"`, `aggregation_method="rate:mean"`, `threshold = percent / 100 × granularity × 10^9 × vCPUs`를 넘깁니다(vCPU 1개, 300초 기준 80%는 2.4e11). 새 알람은 평가될 때까지 `insufficient data`이며 몇 분 걸릴 수 있습니다. 짐작한 상태가 아니라 반환된 상태를 보고하세요.
 
+### 🧪 Rally task 리포트(opt-in)
+
+```
+"Rally 리포트 목록을 보여줘"
+"가장 최근 Rally 리포트를 분석해줘"
+"kolla-single-full-20261207-005448에서 실패한 workload는 왜 실패했어?"
+"그 리포트의 Octavia workload를 보여줘"
+"NovaServers.boot_and_delete_server#1의 상세 내용을 보여줘"
+"그 리포트를 kolla-single-full-20261206-215658과 비교해줘"
+```
+
+**사용 도구:** `get_rally_report_list()`, `get_rally_report_analysis()`(서버에 `RALLY_REPORT_DIR`이 설정된 경우에만 등록됨. [Rally 리포트 분석](configuration.ko.md#rally-리포트-분석) 참고)
+
+**흐름:** `get_rally_report_list()`로 리포트 이름을 얻은 뒤 `get_rally_report_analysis(report=이름)`을 호출합니다. 큰 리포트는 `service`(`Octavia` 같은 scenario 접두사)나 `status="failed"`로 좁히고, 결과의 workload 표에 있는 키(`<scenario>#<n>`)를 `workload=`에 넘겨 workload 하나를 자세히 봅니다. 두 실행을 비교하려면 다른 리포트 이름을 `baseline=`에 넘깁니다. 이 도구는 리포트 파일만 읽고 OpenStack API를 호출하지 않으며, 실패 원인을 cloud / task_or_client / unknown으로 나누는 것은 추정(heuristic)이지 진단이 아닙니다. 출력이 줄었다고 표시되면 그 사실을 알리세요.
+
 ### 🛠️ 문제 해결
 
 ```

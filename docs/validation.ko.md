@@ -1282,3 +1282,26 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   `set_*` 도구가 `ALLOW_MODIFY_OPERATIONS=true`일 때만 존재한다고 밝힙니다. ruff는 변경
   파일에서 문제를 보고하지 않았습니다. 설명과 annotation만 바뀌었고 도구 동작은 그대로이며
   live 점검은 하지 않았습니다. Glama TDQS 점수는 다시 측정하지 않았습니다.
+- **Rally 리포트 도구 추가 후 로컬 단위 테스트 (2026-12-07, `133f560` 기반의 커밋 전
+  작업 트리):** `uv run pytest -q`로 1517/1517 (100%), 실패와 skip 없음(이전
+  1460/1460). `tests/test_rally_reports.py`의 새 케이스 57개가 목록과 페이지 처리,
+  경로, URL, 숨김 파일과 링크 파일 거부, 크기 제한, JSON 우선 선택, HTML 파싱,
+  workload 키, 오류 묶기와 cloud / task_or_client / unknown 추정(heuristic), 필터,
+  baseline 비교, 자격 증명 가리기, 출력 줄이기, `RALLY_REPORT_DIR`이 있을 때만 등록되는
+  동작(하위 프로세스에서 확인)을 다룹니다. 기존 등록 테스트는 `RALLY_REPORT_DIR`을
+  빈 값으로 두므로 도구 수 72개가 그대로이고, 페이지 처리 분류 테스트에는 두 도구를
+  추가했습니다. ruff는 문제를 보고하지 않았고, `mcpb validate`는 manifest
+  스키마를 통과했으며 빌드 때 복사되는 `icon.png`가 없다는 것만 보고했습니다.
+- **Rally 리포트 도구 targeted check (2026-12-07, targeted, 같은 작업 트리):**
+  `RALLY_REPORT_DIR`을 Kolla 랩의 Rally 5.2.0 task 리포트 두 개(각각 JSON과 HTML)의
+  복사본, HTML만 있는 복사본 하나, 심볼릭 링크, Rally가 아닌 JSON 파일이 있는
+  디렉터리로 설정한 in-process MCP 클라이언트로 점검했습니다. OpenStack API는 호출하지
+  않았습니다. 도구 74개가 등록되었고 두 Rally 도구에는 `readOnlyHint: true`가
+  붙었습니다. `get_rally_report_list`는 리포트 3개를 나열하고 링크와 Rally가 아닌 파일은
+  건너뛰었습니다. `limit=2`로는 리포트 2개, `has_next`, `total_count` 3을 반환했고
+  다음 페이지에서 세 번째를 반환했습니다. `get_rally_report_analysis`는 JSON(우선)과 HTML
+  형식을 분석했고, 실패한 workload(5개)와 서비스 하나로 걸러 보았고, workload 하나의
+  상세를 보였고, 두 실행을 비교했습니다(새로 통과 5개, 새로 실패 없음). 경로, URL,
+  Rally가 아닌 파일은 각각 `INVALID_REPORT_NAME`, `INVALID_REPORT_NAME`,
+  `REPORT_FORMAT_UNRECOGNIZED`를 반환했습니다. Docker Compose 마운트, `.mcpb` 디렉터리
+  항목, 외부 MCP 클라이언트는 점검하지 않았습니다.

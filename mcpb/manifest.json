@@ -57,7 +57,9 @@
         "ALLOW_MODIFY_OPERATIONS": "${user_config.allow_modify_operations}",
         "ALLOW_CROSS_PROJECT_READ": "${user_config.allow_cross_project_read}",
         "LIST_MAX_LIMIT": "${user_config.list_max_limit}",
-        "INSTANCE_FILTER_MAX_MATCHES": "${user_config.instance_filter_max_matches}"
+        "INSTANCE_FILTER_MAX_MATCHES": "${user_config.instance_filter_max_matches}",
+        "RALLY_REPORT_DIR": "${user_config.rally_report_dir}",
+        "RALLY_REPORT_MAX_BYTES": "${user_config.rally_report_max_bytes}"
       }
     }
   },
@@ -204,6 +206,20 @@
       "title": "Max instances per filtered action (INSTANCE_FILTER_MAX_MATCHES)",
       "description": "set_instance with filters refuses to act when more instances than this match",
       "default": 100,
+      "min": 1,
+      "required": false
+    },
+    "rally_report_dir": {
+      "type": "directory",
+      "title": "Rally report directory (RALLY_REPORT_DIR, optional)",
+      "description": "Optional. Directory of Rally task reports (HTML and JSON from rally task report). Set it to add the read-only get_rally_report_list and get_rally_report_analysis tools; they read only the files directly in it",
+      "required": false
+    },
+    "rally_report_max_bytes": {
+      "type": "number",
+      "title": "Max Rally report size in bytes (RALLY_REPORT_MAX_BYTES)",
+      "description": "Largest Rally report file the Rally report tools read",
+      "default": 67108864,
       "min": 1,
       "required": false
     }

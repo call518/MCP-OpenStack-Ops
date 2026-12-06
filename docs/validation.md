@@ -1518,3 +1518,30 @@ an earlier full summary.
   `ALLOW_MODIFY_OPERATIONS=true`. ruff reports no findings in the changed
   files. Description and annotation change only; tool behavior is unchanged
   and no live check was run. The Glama TDQS score was not re-measured.
+- **Local unit tests after adding the Rally report tools (2026-12-07;
+  uncommitted working tree based on `133f560`):** 1517/1517 (100%) with
+  `uv run pytest -q`, no failures or skipped tests (1460/1460 before). 57 new
+  cases in `tests/test_rally_reports.py` cover listing and paging, refusal of
+  paths, URLs and hidden or linked files, the size limit, JSON-over-HTML
+  selection, HTML parsing, workload keys, error grouping and the
+  cloud / task_or_client / unknown heuristic, filters, baseline comparison,
+  credential masking, output shortening, and registration only with
+  `RALLY_REPORT_DIR` (checked in a subprocess). The existing registration test
+  now sets `RALLY_REPORT_DIR` empty, so its 72-tool count is unchanged, and
+  the paging classification test lists both tools. ruff reports
+  no findings; `mcpb validate` passes the manifest schema and reports only the
+  missing `icon.png`, which the build copies in.
+- **Targeted check of the Rally report tools (2026-12-07; targeted; same
+  working tree):** an in-process MCP client with `RALLY_REPORT_DIR` set to a
+  copy of two Rally 5.2.0 task reports from the Kolla lab (JSON and HTML
+  each), one HTML-only copy, a symbolic link and a non-Rally JSON file. No
+  OpenStack API was called. 74 tools were registered, both Rally tools with
+  `readOnlyHint: true`. `get_rally_report_list` listed three reports and skipped
+  the link and the non-Rally file; with `limit=2` it returned two reports,
+  `has_next` and `total_count` 3, and the next page the third.
+  `get_rally_report_analysis` analyzed the JSON (preferred) and HTML forms, filtered failed workloads
+  (five) and one service, showed one workload's detail, and compared two runs
+  (five newly passed, none newly failed). A path, a URL and the non-Rally file
+  returned `INVALID_REPORT_NAME`, `INVALID_REPORT_NAME` and
+  `REPORT_FORMAT_UNRECOGNIZED`. Docker Compose mounts, the `.mcpb` directory
+  field and external MCP clients were not checked.

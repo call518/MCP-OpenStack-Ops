@@ -20,11 +20,13 @@ def test_optional_service_settings_have_server_defaults():
     # An empty value would replace the server's own default and break endpoints.
     for key, item in CONFIG.items():
         if key not in {"os_cacert", "allow_modify_operations",
-                       "allow_cross_project_read"}:
+                       "allow_cross_project_read", "rally_report_dir"}:
             assert item["required"] or item.get("default"), key
     assert CONFIG["os_password"]["sensitive"] is True
     assert CONFIG["allow_modify_operations"]["default"] is False
     assert CONFIG["allow_cross_project_read"]["default"] is False
+    # Without a directory the Rally report tools are not registered.
+    assert "default" not in CONFIG["rally_report_dir"]
 
 
 def test_titles_name_the_environment_variable_they_set():
@@ -33,6 +35,7 @@ def test_titles_name_the_environment_variable_they_set():
         if match:
             assert f"({name}" in CONFIG[match[1]]["title"], name
     assert "optional" in CONFIG["os_cacert"]["title"]
+    assert "optional" in CONFIG["rally_report_dir"]["title"]
 
 
 def test_bundle_runs_the_stdio_entry_point_with_uv():

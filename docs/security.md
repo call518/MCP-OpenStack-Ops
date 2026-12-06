@@ -4,8 +4,8 @@
 
 This guide covers how the server authenticates to OpenStack and limits what it
 can see and change: authentication support by client, project isolation, the
-read-only default for modification tools, and Bearer token authentication for
-HTTP access. For per-user OpenStack identities, see the
+read-only default for modification tools, access to Rally report files, and
+Bearer token authentication for HTTP access. For per-user OpenStack identities, see the
 [multi-user guide](multi-user-guide.md).
 
 ## Authentication support by client
@@ -179,6 +179,41 @@ ALLOW_MODIFY_OPERATIONS=true
 - Use separate configurations for different environments
 - Review operations before enabling modify capabilities
 - Restart the MCP server after changing the `ALLOW_MODIFY_OPERATIONS` setting
+
+## Rally report files
+
+`get_rally_report_list` and `get_rally_report_analysis` are registered only
+when the server process has `RALLY_REPORT_DIR` set at start; see
+[Rally report analysis](configuration.md#rally-report-analysis). They read local
+files and call no OpenStack API.
+
+**What the tools can read:**
+- Only regular files directly in `RALLY_REPORT_DIR`. Subdirectories, hidden
+  files, and symbolic links are skipped, and files are opened with `O_NOFOLLOW`.
+- Only files recognized as Rally task reports (JSON or HTML). Other files are
+  counted in `skipped.not_rally_reports` and never shown by name or content;
+  an unrecognized file returns an error without its content.
+- Only files up to `RALLY_REPORT_MAX_BYTES` (default 64 MiB).
+- The tools take a report name from `get_rally_report_list`. Paths, URLs, `..`, and
+  path separators are refused.
+
+**What the output can contain:** Rally reports hold host names, IP addresses,
+file paths, resource IDs, request IDs, and Python tracebacks. These are what a
+failure is diagnosed with, so they are returned as-is. Only credential-like
+values (passwords, tokens, `Authorization` headers, secrets, API keys, and the
+password in `user:pass@` URLs) are replaced with `***`, and the result reports
+how many were masked. Masking is pattern-based; review a report before sharing
+it, and mount only directories whose reports every user of the server may see.
+
+**Who can read the reports:** the tools have no per-user filter.
+- With `MCP_MULTI_USER=true`, each request must pass Application Credential
+  authentication, but every authenticated user sees every report in the
+  directory, whatever their project.
+- In single-account mode, anyone who can reach the server sees every report.
+  Keep the server on `127.0.0.1` or enable Bearer token authentication.
+
+Mount the directory read-only (for example `:ro` in Docker Compose). Leave
+`RALLY_REPORT_DIR` unset to keep the tools off.
 
 ## Bearer token authentication
 

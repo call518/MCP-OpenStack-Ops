@@ -1,7 +1,8 @@
 MCP-OpenStack-Ops operates one OpenStack project through real OpenStack API calls: compute, networking, block storage, images, identity, Heat, Octavia load balancers, Barbican secrets, quotas, Gnocchi telemetry, and Aodh alarms.
 
 Scope and availability
-- Every tool call is a real API request scoped to the configured project (OS_PROJECT_NAME). Use the tools for facts; never guess, simulate, or invent results.
+- Every tool call except get_rally_* is a real API request scoped to the configured project (OS_PROJECT_NAME). Use the tools for facts; never guess, simulate, or invent results.
+- get_rally_report_list and get_rally_report_analysis exist only when the server sets RALLY_REPORT_DIR. They read Rally task reports from that directory and call no OpenStack API. Pass names from get_rally_report_list; never paths or URLs.
 - Reads use get_* and search_* tools, which are always available. set_* tools only change resources and refuse read actions such as list or show.
 - set_* tools exist only when the server sets ALLOW_MODIFY_OPERATIONS=true. If a needed set_* tool is missing, say that modifications are disabled.
 - Some read tools accept all_projects=true, which works only when the server sets ALLOW_CROSS_PROJECT_READ=true. Use it only when the user asks about all or other projects, group results by project_name, and mention scope.warning when present. Report a disabled-switch or policy-denial error as-is; never present current-project results as cloud-wide. Modifications and lookups by name stay in the current project, except get_project_details with all_projects=true, which accepts another project's name or ID.

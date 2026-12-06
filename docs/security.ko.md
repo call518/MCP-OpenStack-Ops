@@ -4,7 +4,8 @@
 
 이 가이드는 서버가 OpenStack에 인증하는 방식과, 볼 수 있고 바꿀 수 있는 범위를
 어떻게 제한하는지 설명합니다. 클라이언트별 인증 지원 현황, 프로젝트 격리, 변경
-도구의 읽기 전용 기본값, HTTP 접근을 위한 Bearer 토큰 인증을 다룹니다. 사용자별
+도구의 읽기 전용 기본값, Rally 리포트 파일 접근, HTTP 접근을 위한 Bearer 토큰 인증을
+다룹니다. 사용자별
 OpenStack 계정은 [다중 사용자 가이드](multi-user-guide.ko.md)를 참고하세요.
 
 ## 클라이언트별 인증 지원 현황
@@ -174,6 +175,39 @@ ALLOW_MODIFY_OPERATIONS=true
 - 환경마다 설정을 분리하세요.
 - 변경 기능을 켜기 전에 어떤 작업이 가능한지 검토하세요.
 - `ALLOW_MODIFY_OPERATIONS` 설정을 바꾼 뒤에는 MCP 서버를 다시 시작하세요.
+
+## Rally 리포트 파일
+
+`get_rally_report_list`와 `get_rally_report_analysis`는 서버 프로세스가 시작할 때
+`RALLY_REPORT_DIR`이 설정되어 있을 때만 등록됩니다.
+[Rally 리포트 분석](configuration.ko.md#rally-리포트-분석)을 참고하세요. 이 도구는
+로컬 파일을 읽으며 OpenStack API를 호출하지 않습니다.
+
+**도구가 읽을 수 있는 것:**
+- `RALLY_REPORT_DIR` 바로 아래의 일반 파일만 읽습니다. 하위 디렉터리, 숨김 파일,
+  심볼릭 링크는 건너뛰며, 파일은 `O_NOFOLLOW`로 엽니다.
+- Rally task 리포트(JSON 또는 HTML)로 인식된 파일만 읽습니다. 그 밖의 파일은
+  `skipped.not_rally_reports`에 개수만 세고 이름이나 내용은 보여 주지 않습니다.
+  인식되지 않는 파일은 내용 없이 오류를 반환합니다.
+- `RALLY_REPORT_MAX_BYTES`(기본 64 MiB) 이하의 파일만 읽습니다.
+- 도구는 `get_rally_report_list`가 반환한 리포트 이름만 받습니다. 경로, URL, `..`,
+  경로 구분자는 거부합니다.
+
+**출력에 포함될 수 있는 것:** Rally 리포트에는 호스트 이름, IP 주소, 파일 경로,
+리소스 ID, 요청 ID, Python traceback이 들어 있습니다. 실패 원인을 진단하는 데
+필요한 정보이므로 그대로 반환합니다. 자격 증명처럼 보이는 값(비밀번호, 토큰,
+`Authorization` 헤더, secret, API 키, `user:pass@` URL의 비밀번호)만 `***`로
+바꾸고, 가린 개수를 결과에 표시합니다. 가리기는 패턴 기반이므로 리포트를 공유하기
+전에 검토하고, 서버의 모든 사용자가 봐도 되는 리포트가 있는 디렉터리만 마운트하세요.
+
+**리포트를 볼 수 있는 사람:** 도구에는 사용자별 필터가 없습니다.
+- `MCP_MULTI_USER=true`이면 각 요청이 Application Credential 인증을 통과해야
+  하지만, 인증된 사용자는 프로젝트와 관계없이 디렉터리의 모든 리포트를 봅니다.
+- 단일 계정 모드에서는 서버에 접근할 수 있는 누구나 모든 리포트를 봅니다. 서버를
+  `127.0.0.1`에 두거나 Bearer 토큰 인증을 켜세요.
+
+디렉터리는 읽기 전용으로 마운트하세요(예: Docker Compose의 `:ro`). 도구를 쓰지
+않으려면 `RALLY_REPORT_DIR`을 설정하지 마세요.
 
 ## Bearer 토큰 인증
 
