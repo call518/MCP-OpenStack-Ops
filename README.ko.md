@@ -300,6 +300,12 @@ VS Code 확장으로 쓰는 Claude Code는 둘 다 지원하며, 다중 사용�
 | [OpenStack CLI와 MCP 도구 매핑](#-openstack-cli와-mcp-도구-매핑) | 모든 도구와 대응하는 CLI 명령, 검증 상태 |
 | [검증 근거](docs/validation.ko.md) | live 점검과 단위 테스트의 날짜, 리비전, 조건, 결과 수치 |
 
+> 🧪 **관련 프로젝트 (이 서버의 기능 아님)**
+>
+> MCP 클라이언트를 연결하기 전이나 후에 OpenStack 클라우드 자체(서비스 기능과
+> API 성능)를 테스트하려면, 별도 프로젝트인 Rally-OpenStack-BMT를 사용하는
+> [Rally 테스트 가이드](docs/rally-bmt-guide.ko.md)를 참고하십시오.
+
 ---
 
 ## 📊 OpenStack CLI와 MCP 도구 매핑

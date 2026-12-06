@@ -301,6 +301,13 @@ To change the SDK version for an older release, see
 | [OpenStack CLI vs MCP tools mapping](#-openstack-cli-vs-mcp-tools-mapping) | Every tool, its CLI equivalent, and its validation status |
 | [Validation evidence](docs/validation.md) | Dates, revisions, conditions and counts of the live and unit-test checks |
 
+> 🧪 **Related project (not part of this server)**
+>
+> To test the OpenStack cloud itself (service functions and API performance)
+> before or after connecting MCP clients, see the
+> [Rally testing guide](docs/rally-bmt-guide.md), which uses the separate
+> Rally-OpenStack-BMT project.
+
 ---
 
 ## 📊 OpenStack CLI vs MCP Tools Mapping
