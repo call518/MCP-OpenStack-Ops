@@ -88,7 +88,8 @@
       "type": "file",
       "title": "CA certificate (OS_CACERT, optional)",
       "description": "Optional. CA bundle for HTTPS. Without it, HTTPS certificate verification is disabled",
-      "required": false
+      "required": false,
+      "default": ""
     },
     "os_project_name": {
       "type": "string",
@@ -213,7 +214,8 @@
       "type": "directory",
       "title": "Rally report directory (RALLY_REPORT_DIR, optional)",
       "description": "Optional. Directory of Rally task reports (HTML and JSON from rally task report). Set it to add the read-only get_rally_report_list and get_rally_report_analysis tools; they read only the files directly in it",
-      "required": false
+      "required": false,
+      "default": ""
     },
     "rally_report_max_bytes": {
       "type": "number",

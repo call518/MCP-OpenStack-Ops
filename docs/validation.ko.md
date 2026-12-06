@@ -1305,3 +1305,15 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   Rally가 아닌 파일은 각각 `INVALID_REPORT_NAME`, `INVALID_REPORT_NAME`,
   `REPORT_FORMAT_UNRECOGNIZED`를 반환했습니다. Docker Compose 마운트, `.mcpb` 디렉터리
   항목, 외부 MCP 클라이언트는 점검하지 않았습니다.
+- **선택 번들 경로 항목에 빈 기본값을 준 후 로컬 단위 테스트 (2026-12-07,
+  `59d3a75` 기반의 커밋 전 작업 트리):** `uv run pytest -q`로 1518/1518 (100%), 실패와
+  skip 없음(이전 1517/1517). `.mcpb` 항목 `os_cacert`와 `rally_report_dir`에는 기본값이
+  없었습니다. 저장된 값 없이 `@anthropic-ai/mcpb` 2.1.2의 `getMcpConfigForManifest`로
+  처리하면 치환되지 않은 문자열 `${user_config.rally_report_dir}`와
+  `${user_config.os_cacert}`가 `RALLY_REPORT_DIR`와 `OS_CACERT`로 전달되었습니다. 그
+  `RALLY_REPORT_DIR`로는 in-process MCP 클라이언트에서 두 Rally 도구가 등록되었고
+  `get_rally_report_list`가 `RALLY_REPORT_DIR_UNAVAILABLE`을 반환했습니다.
+  `OS_AUTH_PROTOCOL=https`에서는 그 문자열이 CA 경로로 쓰입니다. 이제 두 항목의 기본값은
+  `""`이며, 같은 함수가 빈 값을 전달하고 고른 디렉터리는 그대로 전달합니다. 새 케이스
+  1개는 모든 선택 항목에 기본값이 있는지 확인합니다. `mcpb validate`는 manifest 스키마를
+  통과했습니다. Claude Desktop 자체에서는 점검하지 않았습니다.

@@ -1545,3 +1545,18 @@ an earlier full summary.
   returned `INVALID_REPORT_NAME`, `INVALID_REPORT_NAME` and
   `REPORT_FORMAT_UNRECOGNIZED`. Docker Compose mounts, the `.mcpb` directory
   field and external MCP clients were not checked.
+- **Local unit tests after giving optional bundle paths an empty default
+  (2026-12-07; uncommitted working tree based on `59d3a75`):** 1518/1518
+  (100%) with `uv run pytest -q`, no failures or skipped tests (1517/1517
+  before). The `.mcpb` fields `os_cacert` and `rally_report_dir` had no
+  default. Run through `getMcpConfigForManifest` of `@anthropic-ai/mcpb`
+  2.1.2 without a stored value, they passed the unreplaced text
+  `${user_config.rally_report_dir}` and `${user_config.os_cacert}` as
+  `RALLY_REPORT_DIR` and `OS_CACERT`. With that `RALLY_REPORT_DIR`, an
+  in-process MCP client saw both Rally tools registered and
+  `get_rally_report_list` returned `RALLY_REPORT_DIR_UNAVAILABLE`; with
+  `OS_AUTH_PROTOCOL=https`, the text would be used as a CA path. Both fields
+  now default to `""`, and the same function passes empty values; a chosen
+  directory is still passed. One new case requires a default for every
+  optional field. `mcpb validate` passes the manifest schema. Claude Desktop
+  itself was not checked.

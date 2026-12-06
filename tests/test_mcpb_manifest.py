@@ -26,7 +26,16 @@ def test_optional_service_settings_have_server_defaults():
     assert CONFIG["allow_modify_operations"]["default"] is False
     assert CONFIG["allow_cross_project_read"]["default"] is False
     # Without a directory the Rally report tools are not registered.
-    assert "default" not in CONFIG["rally_report_dir"]
+    assert CONFIG["rally_report_dir"]["default"] == ""
+
+
+def test_every_optional_setting_has_a_default():
+    # A bundle host leaves ${user_config.<key>} unreplaced in env when the
+    # user never stored a value and the manifest has no default, so the server
+    # would read the placeholder text as the value (for RALLY_REPORT_DIR it
+    # registers the Rally tools; for OS_CACERT it is taken as a CA path).
+    for key, item in CONFIG.items():
+        assert item.get("required") or "default" in item, key
 
 
 def test_titles_name_the_environment_variable_they_set():
