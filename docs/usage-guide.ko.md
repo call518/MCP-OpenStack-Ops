@@ -299,6 +299,8 @@ web-01 VM(웹서버)으로 새 기준 이미지를 만들어서 TLS 종료형 LB
 
 **흐름:** `get_rally_report_list()`로 리포트 이름을 얻은 뒤 `get_rally_report_analysis(report=이름)`을 호출합니다. 큰 리포트는 `service`(`Octavia` 같은 scenario 접두사)나 `status="failed"`로 좁히고, 결과의 workload 표에 있는 키(`<scenario>#<n>`)를 `workload=`에 넘겨 workload 하나를 자세히 봅니다. 두 실행을 비교하려면 다른 리포트 이름을 `baseline=`에 넘깁니다. 이 도구는 리포트 파일만 읽고 OpenStack API를 호출하지 않으며, 실패 원인을 cloud / task_or_client / unknown으로 나누는 것은 추정(heuristic)이지 진단이 아닙니다. 출력이 줄었다고 표시되면 그 사실을 알리세요.
 
+**샘플:** [이 도구로 Claude Desktop에서 작성한 정식 보고서](../examples/rally-report-analysis.ko.md). 사용한 요청과 모델이 덧붙인 부분을 함께 설명합니다.
+
 ### 🛠️ 문제 해결
 
 ```

@@ -301,6 +301,8 @@ Results are allocations, quotas, and capacity, not measured utilization.
 
 **Flow:** Get report names with `get_rally_report_list()`, then call `get_rally_report_analysis(report=name)`. Narrow a large report with `service` (a scenario prefix such as `Octavia`) or `status="failed"`, and read one workload with `workload=` set to a key from the result's workload table (`<scenario>#<n>`). Pass `baseline=` with another report name to compare runs. The tools read report files only and call no OpenStack API; the cloud / task_or_client / unknown side of a failure is a heuristic, not a diagnosis. Report when the output says it was shortened.
 
+**Sample:** [a formal report written in Claude Desktop from these tools](../examples/rally-report-analysis.md), with the request used and which parts the model added.
+
 ### 🛠️ Troubleshooting
 
 ```
