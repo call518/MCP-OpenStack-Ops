@@ -156,7 +156,7 @@ Below, {NAME} means the value above, and {PREFIX}vm1 means PREFIX followed by vm
 - Resize vm2 to {RESIZE_FLAVOR} and confirm_resize, then shelve and unshelve it.
 
 [5. Advanced services]
-- Load balancer: create {PREFIX}lb on {PREFIX}subnet with a TCP:2200 listener, a ROUND_ROBIN pool and a TCP health monitor (tool defaults), and add vm1 and vm2 as members on port 22. Check that the members' operating_status becomes ONLINE. Add a second HTTP:80 listener without a pool, with an L7 policy and rule that REJECT paths starting with /admin (STARTS_WITH). Finally, show the status tree and statistics.
+- Load balancer: create {PREFIX}lb on {PREFIX}subnet, allocate one floating IP from {EXTERNAL_NET}, attach it to the load balancer's VIP for behavior testing, and confirm the association. Add a TCP:2200 listener, a ROUND_ROBIN pool and a TCP health monitor (tool defaults), and add vm1 and vm2 as members on port 22. Check that the members' operating_status becomes ONLINE. Add a second HTTP:80 listener without a pool, with an L7 policy and rule that REJECT paths starting with /admin (STARTS_WITH). Finally, show the status tree and statistics.
 - Port forwarding: allocate a new floating IP from {EXTERNAL_NET}, find vm2's port ID and internal IP with get_network_ports, create a TCP 2222 → vm2:22 rule, then change its description.
 - Barbican: create an AES-256 key order that generates secret {PREFIX}aes-key, and check the secret's ACL. Never ask for or show the secret value.
 - Telemetry: read vm1's Gnocchi cpu measures for the last 30 minutes at granularity {GRANULARITY}. Create alarm {PREFIX}cpu-alarm with aggregation_method=rate:mean, granularity={GRANULARITY}, comparison gt, threshold {ALARM_THRESHOLD} and evaluation_periods 1, and check its state.

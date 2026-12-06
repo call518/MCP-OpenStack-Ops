@@ -152,7 +152,7 @@ MCP-OpenStack-Ops 도구로 이 OpenStack 프로젝트의 라이브 복합 점�
 - vm2는 {RESIZE_FLAVOR}로 resize한 뒤 confirm_resize 하고, shelve했다가 unshelve 해 줘.
 
 [5. 고급 서비스]
-- 로드밸런서: {PREFIX}subnet에 {PREFIX}lb를 만들고, TCP:2200 리스너, ROUND_ROBIN 풀, TCP health monitor(도구 기본값)를 붙인 뒤 vm1·vm2를 22번 포트 멤버로 추가해 줘. 멤버 operating_status가 ONLINE이 되는지 확인해 줘. 같은 LB에 풀 없는 HTTP:80 리스너를 하나 더 만들고, path가 /admin으로 시작하면(STARTS_WITH) REJECT하는 L7 정책과 규칙을 붙여 줘. 마지막에 상태 트리와 통계를 보여 줘.
+- 로드밸런서: {PREFIX}subnet에 {PREFIX}lb를 만들고, 동작 테스트를 위해 {EXTERNAL_NET}에서 floating IP 하나를 할당해 로드밸런서의 VIP에 연결한 뒤 연결 상태를 확인해 줘. TCP:2200 리스너, ROUND_ROBIN 풀, TCP health monitor(도구 기본값)를 붙인 뒤 vm1·vm2를 22번 포트 멤버로 추가해 줘. 멤버 operating_status가 ONLINE이 되는지 확인해 줘. 같은 LB에 풀 없는 HTTP:80 리스너를 하나 더 만들고, path가 /admin으로 시작하면(STARTS_WITH) REJECT하는 L7 정책과 규칙을 붙여 줘. 마지막에 상태 트리와 통계를 보여 줘.
 - 포트포워딩: {EXTERNAL_NET}에서 새 floating IP를 할당하고, get_network_ports로 vm2의 포트 ID와 내부 IP를 찾은 다음, TCP 2222 → vm2:22 규칙을 만들고 description을 수정해 줘.
 - Barbican: AES-256 키 생성 order를 만들어 secret {PREFIX}aes-key를 생성하고, 그 secret의 ACL을 확인해 줘. secret 값은 요청하거나 출력하지 마.
 - 텔레메트리: vm1의 Gnocchi cpu 측정값을 최근 30분 범위, granularity {GRANULARITY}로 조회해 줘. 그리고 알람 {PREFIX}cpu-alarm을 aggregation_method=rate:mean, granularity={GRANULARITY}, comparison gt, threshold {ALARM_THRESHOLD}, evaluation_periods 1로 만들어 상태를 확인해 줘.
