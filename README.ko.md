@@ -303,8 +303,9 @@ VS Code 확장으로 쓰는 Claude Code는 둘 다 지원하며, 다중 사용�
 > 🧪 **관련 프로젝트 (이 서버의 기능 아님)**
 >
 > MCP 클라이언트를 연결하기 전이나 후에 OpenStack 클라우드 자체(서비스 기능과
-> API 성능)를 테스트하려면, 별도 프로젝트인 Rally-OpenStack-BMT를 사용하는
-> [Rally 테스트 가이드](docs/rally-bmt-guide.ko.md)를 참고하십시오.
+> API 성능)를 테스트하려면, 별도 프로젝트인
+> [Rally-OpenStack-BMT](https://github.com/call518/Rally-OpenStack-BMT)를
+> 참고하십시오.
 
 ---
 

@@ -304,9 +304,8 @@ To change the SDK version for an older release, see
 > 🧪 **Related project (not part of this server)**
 >
 > To test the OpenStack cloud itself (service functions and API performance)
-> before or after connecting MCP clients, see the
-> [Rally testing guide](docs/rally-bmt-guide.md), which uses the separate
-> Rally-OpenStack-BMT project.
+> before or after connecting MCP clients, see the separate
+> [Rally-OpenStack-BMT](https://github.com/call518/Rally-OpenStack-BMT) project.
 
 ---
 
