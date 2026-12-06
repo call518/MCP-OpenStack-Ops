@@ -5,12 +5,13 @@ from datetime import datetime
 
 from ..functions import get_quota as _get_quota
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_quota(project_name: str = "") -> str:
     """
     Get quota information for projects (similar to 'openstack quota show').

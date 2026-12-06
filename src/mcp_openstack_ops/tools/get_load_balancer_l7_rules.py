@@ -5,17 +5,26 @@ from datetime import datetime
 
 from ..functions import get_load_balancer_l7_rules as _get_load_balancer_l7_rules
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_load_balancer_l7_rules(policy_name_or_id: str, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                                      include_total_count: bool = False) -> str:
     """
-    Get L7 rules for a specific L7 policy.
+    List the L7 rules of one Octavia L7 policy (like 'openstack
+    loadbalancer l7rule list'): id, type, compare_type, key, value, invert,
+    admin_state_up, provisioning_status and operating_status, plus the
+    policy's id and name.
+
+    Use when the user asks which requests an L7 policy matches. The policy's
+    action and target are in get_load_balancer_l7_policies. An unknown
+    policy, a missing Octavia service, or a failed request returns
+    result.success false with a message.
     
     Args:
         policy_name_or_id: L7 policy name or ID (required)

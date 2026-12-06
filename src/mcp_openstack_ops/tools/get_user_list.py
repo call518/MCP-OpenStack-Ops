@@ -7,13 +7,14 @@ from fastmcp.exceptions import ToolError
 
 from ..functions import get_user_list as _get_user_list
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_user_list(limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                         include_total_count: bool = False) -> str:
     """

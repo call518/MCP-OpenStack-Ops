@@ -7,6 +7,7 @@ from fastmcp.exceptions import ToolError
 
 from ..functions import get_keypair_list as _get_keypair_list
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
@@ -14,7 +15,7 @@ from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.identity import set_keypair as _keypair_query
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_keypair_list(keypair_name: str = "", limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                            include_total_count: bool = False) -> str:
     """

@@ -5,13 +5,14 @@ from datetime import datetime
 
 from ..functions import get_load_balancer_list as _get_load_balancer_list
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_load_balancer_list(
     limit: int = DEFAULT_PAGE_LIMIT,
     marker: str = "",
@@ -19,20 +20,21 @@ async def get_load_balancer_list(
     all_projects: bool = False
 ) -> str:
     """
-    Retrieve comprehensive list of OpenStack load balancers with detailed information.
-    
+    List the current project's Octavia load balancers, one page at a time
+    (like 'openstack loadbalancer list'); all_projects=true widens it.
+
     Functions:
-    - Lists all load balancers in the OpenStack cluster
+    - Lists the load balancers of the current project (or, with
+      all_projects, of every project the credential may see)
     - Provides detailed load balancer information including VIP, vip_qos_policy_id, status, listeners
     - Supports pagination for large environments (limit/marker)
     - Shows listener count and basic listener information for each load balancer
     - Displays provisioning and operating status for troubleshooting
     
-    Use when user requests:
-    - "Show me all load balancers"
-    - "List load balancers with details"
-    - "What load balancers are available?"
-    - "Show load balancer status"
+    Use when the user asks which load balancers exist. For one load
+    balancer's listeners, pools, members and health monitors use
+    get_load_balancer_details; for its live status tree and traffic
+    statistics use get_load_balancer_status.
     
     Args:
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)

@@ -8,6 +8,7 @@ from anyio import to_thread
 
 from ..functions import get_instance_details as _get_instance_details
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
@@ -15,7 +16,7 @@ from ..paging import DEFAULT_PAGE_LIMIT, Page, page_fields_of
 from ..settings import list_max_limit
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_instance_details(
     instance_names: str = "",
     instance_ids: str = "",
@@ -35,7 +36,11 @@ async def get_instance_details(
     - Provide instance metadata, keypair, and security group settings
     - Support large-scale environments with configurable limits
 
-    Use when user requests specific instance information, VM details, server analysis, or instance troubleshooting.
+    Use when the user needs full instance records, especially from other or
+    all projects (all_projects=true). For the current project with status
+    or search filters, or a short summary, use get_instance; to filter by
+    status across projects use get_instances_by_status; to match partial
+    names or other fields use search_instances.
 
     Args:
         instance_names: Comma-separated list of instance names to query (optional)

@@ -9,13 +9,14 @@ from anyio import to_thread
 from ..connection import shared_items_scope
 from ..functions import get_security_groups as _get_security_groups
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_security_groups(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                               include_total_count: bool = False) -> str:
     """
@@ -27,7 +28,9 @@ async def get_security_groups(all_projects: bool = False, limit: int = DEFAULT_P
     - Show remote IP prefixes and security group references
     - Provide comprehensive network security information
     
-    Use when user requests security group information, firewall rules, or network security queries.
+    Use when the user asks about firewall rules or which security groups
+    exist. Which groups a port uses is in get_network_ports; which groups an
+    instance uses is in get_instance.
 
     Args:
         all_projects: If True, list every security group Neutron shows the

@@ -3,11 +3,11 @@
 import json
 
 from ..functions import get_gnocchi_resources as _get_gnocchi_resources
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..paging import DEFAULT_PAGE_LIMIT, Page
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_gnocchi_resources(
     resource_type: str = "generic",
     resource_id: str = "",

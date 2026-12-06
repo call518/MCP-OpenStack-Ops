@@ -5,12 +5,13 @@ from datetime import datetime
 
 from ..functions import get_load_balancer_details as _get_load_balancer_details
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_load_balancer_details(lb_name_or_id: str) -> str:
     """
     Get detailed information about a specific OpenStack load balancer.
@@ -22,11 +23,10 @@ async def get_load_balancer_details(lb_name_or_id: str) -> str:
     - Displays health monitor information if configured
     - Provides provisioning and operating status
     
-    Use when user requests:
-    - "Show details for load balancer [name/id]"
-    - "Get load balancer configuration"
-    - "Show load balancer listeners and pools"
-    - "What's the status of load balancer [name]?"
+    Use when the user asks how one load balancer is configured. To list
+    load balancers use get_load_balancer_list; for its status tree and
+    traffic statistics use get_load_balancer_status; for its amphorae use
+    get_load_balancer_amphorae.
     
     Args:
         lb_name_or_id: Load balancer name or ID to query

@@ -3,17 +3,18 @@
 import json
 
 from ..functions import get_gnocchi_service_info as _get_gnocchi_service_info
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_gnocchi_service_info(sections: str = "") -> str:
     """
     Read Gnocchi service configuration and health information.
 
     Use to check which granularities and aggregation methods a metric supports
-    (for get_gnocchi_measures or set_alarms), which resource types exist, and
-    whether measure processing is backlogged.
+    (for get_gnocchi_measures, or for set_alarms when the server registers
+    set_* tools with ALLOW_MODIFY_OPERATIONS=true), which resource types
+    exist, and whether measure processing is backlogged.
 
     Args:
         sections: Comma-separated subset of archive_policies,

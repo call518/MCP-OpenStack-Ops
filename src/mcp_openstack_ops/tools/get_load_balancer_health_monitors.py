@@ -4,13 +4,14 @@ import json
 from datetime import datetime
 
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_load_balancer_health_monitors(pool_name_or_id: str = "", limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                                             include_total_count: bool = False) -> str:
     """

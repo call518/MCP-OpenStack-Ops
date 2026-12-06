@@ -5,12 +5,13 @@ from datetime import datetime
 
 from ..functions import get_server_events as _get_server_events
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_server_events(
     instance_name: str,
     limit: int = 50,

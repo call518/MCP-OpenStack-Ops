@@ -2,12 +2,12 @@
 
 import json
 
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.storage import set_volume_qos as _query
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_volume_qos(qos_name: str = "", limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                          include_total_count: bool = False) -> str:
     """List Cinder QoS specifications, or show one specification's volume type

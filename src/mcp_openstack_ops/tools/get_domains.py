@@ -2,15 +2,19 @@
 
 import json
 
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.identity import set_domains as _query
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_domains(domain_name: str = "", limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                       include_total_count: bool = False) -> str:
     """List Keystone domains subject to cloud policy, or show one domain.
+
+    Use when the user asks which domains exist or about one domain's
+    settings. Projects are in get_project_details, groups in
+    get_identity_groups, users in get_user_list.
 
     Args:
         domain_name: Optional domain name or ID. When provided, show that

@@ -10,6 +10,7 @@ from fastmcp.exceptions import ToolError
 from ..connection import CrossProjectReadError, cross_project_items_scope
 from ..functions import get_volume_list as _get_volume_list
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
@@ -17,7 +18,7 @@ from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.storage import CINDER_UNAVAILABLE
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_volume_list(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                           include_total_count: bool = False) -> str:
     """
@@ -29,7 +30,10 @@ async def get_volume_list(all_projects: bool = False, limit: int = DEFAULT_PAGE_
     - Display attachment information for volumes
     - Provide detailed metadata for each volume
     
-    Use when user requests volume listing, volume information, or storage overview.
+    Use when the user asks which volumes exist or about their state. For the
+    volumes of one server use get_server_volumes; snapshots, backups and
+    volume types are in get_volume_snapshots, get_volume_backups and
+    get_volume_types.
     
     Args:
         all_projects: If True, include every project the credential's OpenStack

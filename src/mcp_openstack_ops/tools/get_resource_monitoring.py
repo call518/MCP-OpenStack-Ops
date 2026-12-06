@@ -5,12 +5,13 @@ from datetime import datetime
 
 from ..functions import get_resource_monitoring as _get_resource_monitoring
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_resource_monitoring() -> str:
     """
     Read current project allocations and visible hypervisor capacity.

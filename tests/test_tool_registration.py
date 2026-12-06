@@ -25,6 +25,16 @@ async def verify():
     read_tools = [tool for tool in tools.values()
                   if tool.name.startswith(('get_', 'search_'))]
     assert len(read_tools) == 72
+    def read_only_hint(tool):
+        if tool.annotations is None:
+            return None
+        return tool.annotations.model_dump(by_alias=True).get('readOnlyHint')
+
+    for tool in read_tools:
+        assert read_only_hint(tool) is True, tool.name
+    for tool in tools.values():
+        if tool.name.startswith('set_'):
+            assert not read_only_hint(tool), tool.name
     for tool in read_tools:
         assert tool.description.strip(), tool.name
         for parameter, schema in tool.parameters.get('properties', {}).items():

@@ -13,6 +13,7 @@ from ..functions import (
     get_instances_by_status as _get_instances_by_status,
 )
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
@@ -21,7 +22,7 @@ from ..services.compute import search_instances as _search_instances
 from ..settings import list_max_limit
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_instance(
     names: str = "",
     ids: str = "",

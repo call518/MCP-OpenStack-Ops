@@ -2,11 +2,11 @@
 
 import json
 
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..services.key_manager import get_key_manager_quotas as _query
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_key_manager_quotas() -> str:
     """Show the effective Barbican quotas (secrets, orders, containers, consumers,
     CAs) of the current project; -1 means unlimited."""

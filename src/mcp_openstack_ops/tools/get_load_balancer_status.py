@@ -2,7 +2,7 @@
 
 import json
 
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..services.load_balancer import (
     set_load_balancer as _lb_query,
 )
@@ -11,7 +11,7 @@ from ..services.load_balancer import (
 )
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_load_balancer_status(
     lb_name_or_id: str = "",
     listener_name_or_id: str = "",
@@ -22,6 +22,11 @@ async def get_load_balancer_status(
 
     Statistics are Octavia's traffic counters (bytes in/out, connections),
     not Gnocchi measurements. Give lb_name_or_id, listener_name_or_id, or both.
+
+    Use when the user asks whether a load balancer and its members are
+    healthy or how much traffic it serves. For its configuration use
+    get_load_balancer_details; to list load balancers use
+    get_load_balancer_list.
 
     Args:
         lb_name_or_id: Load balancer name or ID. Returns status (its

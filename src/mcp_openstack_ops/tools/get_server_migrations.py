@@ -2,12 +2,12 @@
 
 import json
 
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.compute import set_server_migration as _query
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_server_migrations(
     instance_name: str = "",
     migration_id: str = "",
@@ -18,6 +18,10 @@ async def get_server_migrations(
 ) -> str:
     """List server migrations of the current project, or show one migration of
     a server.
+
+    Use when the user asks about live or cold migrations and resizes. For
+    every action taken on one server (start, stop, reboot, migrate) use
+    get_server_events.
 
     Args:
         instance_name: Optional server name or ID in the current project. When

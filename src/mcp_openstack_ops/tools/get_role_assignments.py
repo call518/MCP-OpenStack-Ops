@@ -5,13 +5,14 @@ from datetime import datetime
 
 from ..functions import get_role_assignments as _get_role_assignments
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_role_assignments(limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                                include_total_count: bool = False) -> str:
     """

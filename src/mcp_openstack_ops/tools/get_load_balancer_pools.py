@@ -5,6 +5,7 @@ from datetime import datetime
 
 from ..functions import get_load_balancer_pools as _get_load_balancer_pools
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
@@ -12,7 +13,7 @@ from ..paging import DEFAULT_PAGE_LIMIT, Page
 from ..services.load_balancer import set_load_balancer_pool as _pool_query
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_load_balancer_pools(listener_name_or_id: str = "",
                                   pool_name_or_id: str = "",
                                   limit: int = DEFAULT_PAGE_LIMIT,

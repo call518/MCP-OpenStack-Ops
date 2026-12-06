@@ -1500,3 +1500,21 @@ an earlier full summary.
   `get_instances_by_status` and `search_instances` for cross-project reads;
   the case failed on the previous description. Description and usage-guide
   change only; tool behavior is unchanged and no live check was run.
+- **Local unit tests after the read-only annotations and read-tool description
+  rewrite (2026-12-06; uncommitted working tree based on `9b549e6`):**
+  1460/1460 (100%) with `uv run pytest -q`, no failures or skipped tests. No
+  new cases; the existing registration case, run with
+  `ALLOW_MODIFY_OPERATIONS` off and on, now also asserts that all 72 `get_*`
+  and `search_*` tools carry `readOnlyHint: true` and that no `set_*` tool
+  claims it. Before annotating, every `get_*` tool that calls a shared
+  `set_*` service function was checked to pass only fixed read actions
+  (`list`, `show`, `associations`, `stats`, `status`), and those branches only
+  issue GET or find calls. 29 read-tool descriptions (14 that Glama graded
+  C, 12 graded B, and `get_load_balancer_list`, `get_load_balancer_details`
+  and `get_load_balancer_status`) were rewritten to say when to use the tool
+  and which sibling tool to use otherwise; every tool name they mention is
+  registered. Two read-tool descriptions now say that
+  the `set_*` tool they mention exists only with
+  `ALLOW_MODIFY_OPERATIONS=true`. ruff reports no findings in the changed
+  files. Description and annotation change only; tool behavior is unchanged
+  and no live check was run. The Glama TDQS score was not re-measured.

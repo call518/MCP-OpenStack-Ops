@@ -5,17 +5,28 @@ from datetime import datetime
 
 from ..functions import get_load_balancer_l7_policies as _get_load_balancer_l7_policies
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_load_balancer_l7_policies(listener_name_or_id: str = "", limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                                         include_total_count: bool = False) -> str:
     """
-    Get L7 policies for a listener or all L7 policies.
+    List Octavia L7 policies (like 'openstack loadbalancer l7policy list'),
+    for one listener or all listeners: id, name, description, listener_id,
+    action (REDIRECT_TO_POOL, REDIRECT_TO_URL, REJECT, ...), position,
+    redirect_pool_id, redirect_url, admin_state_up, provisioning_status and
+    operating_status.
+
+    Use when the user asks how a listener routes or rejects requests. The
+    match conditions of one policy are in get_load_balancer_l7_rules; the
+    listeners themselves are in get_load_balancer_listeners. An unknown
+    listener, a missing Octavia service, or a failed request returns
+    result.success false with a message.
     
     Args:
         listener_name_or_id: Optional listener name or ID to filter policies. If empty, shows all policies.

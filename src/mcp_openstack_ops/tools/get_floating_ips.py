@@ -6,13 +6,14 @@ from datetime import datetime
 from ..connection import shared_items_scope
 from ..functions import get_floating_ips as _get_floating_ips
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_floating_ips(floating_ip: str = "", all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                            include_total_count: bool = False) -> str:
     """
@@ -24,7 +25,10 @@ async def get_floating_ips(floating_ip: str = "", all_projects: bool = False, li
     - Show floating IP pool and router associations
     - Provide floating IP allocation and usage information
     
-    Use when user requests floating IP information, external connectivity queries, or IP management tasks.
+    Use when the user asks which floating IPs exist or where one points.
+    External networks that can supply floating IPs are in
+    get_floating_ip_pools; port forwarding rules of a floating IP are in
+    get_floating_ip_port_forwardings.
 
     Args:
         floating_ip: Optional floating IP ID or address. When provided, return

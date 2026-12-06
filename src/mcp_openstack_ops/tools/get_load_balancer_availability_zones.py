@@ -7,17 +7,26 @@ from ..functions import (
     get_load_balancer_availability_zones as _get_load_balancer_availability_zones,
 )
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_load_balancer_availability_zones(limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                                                include_total_count: bool = False) -> str:
     """
-    Get load balancer availability zones.
+    List Octavia availability zones (like 'openstack loadbalancer
+    availabilityzone list'): name, description,
+    availability_zone_profile_id and enabled.
+
+    Use when the user asks where a load balancer can be placed. These are
+    Octavia's own zones; Nova, Neutron and Cinder zones are in
+    get_availability_zones. Needs the Octavia service; when it is missing or
+    the request fails, result.success is
+    false with error.
     
     Args:
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)

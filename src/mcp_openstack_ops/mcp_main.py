@@ -325,6 +325,10 @@ def conditional_tool(func):
         # Return the function without registering it as a tool
         return func
 
+# get_* and search_* tools only read; clients see readOnlyHint=true. A hint,
+# not a guard: ALLOW_MODIFY_OPERATIONS still decides whether set_* exist.
+READ_ONLY_TOOL = {"readOnlyHint": True}
+
 from .tools import register_all_tools
 
 # Register all MCP tool implementations

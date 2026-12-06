@@ -2,12 +2,12 @@
 
 import json
 
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..paging import DEFAULT_PAGE_LIMIT, Page
 from ..services.key_manager import get_secrets as _query
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_secrets(name: str = "", secret_type: str = "",
                       limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                       include_total_count: bool = False) -> str:
@@ -15,7 +15,8 @@ async def get_secrets(name: str = "", secret_type: str = "",
 
     Never returns a secret payload; payload retrieval is intentionally not
     provided so key material cannot reach the LLM. Use the secret_ref from this
-    tool as a reference, for example in set_load_balancer_listener.
+    tool as a reference, for example in set_load_balancer_listener, which
+    exists only when the server sets ALLOW_MODIFY_OPERATIONS=true.
 
     Args:
         name: Secret name, ID or href to show one secret with its consumers.

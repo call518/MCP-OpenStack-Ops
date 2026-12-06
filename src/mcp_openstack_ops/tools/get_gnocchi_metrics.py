@@ -3,11 +3,11 @@
 import json
 
 from ..functions import get_gnocchi_metrics as _get_gnocchi_metrics
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..paging import DEFAULT_PAGE_LIMIT, Page
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_gnocchi_metrics(
     resource_id: str = "",
     metric: str = "",

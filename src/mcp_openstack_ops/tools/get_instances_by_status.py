@@ -10,6 +10,7 @@ from fastmcp.exceptions import ToolError
 from ..connection import CrossProjectReadError
 from ..functions import get_instances_by_status as _get_instances_by_status
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
@@ -17,13 +18,20 @@ from ..paging import DEFAULT_PAGE_LIMIT, Page, page_fields_of
 from ..services.compute import NOVA_SERVER_STATUSES
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_instances_by_status(status: str, all_projects: bool = False,
                                   limit: int = DEFAULT_PAGE_LIMIT,
                                   marker: str = "",
                                   include_total_count: bool = False) -> str:
     """
-    Get instances filtered by status.
+    List instances with one Nova status, such as ERROR or SHUTOFF (like
+    'openstack server list --status'), one page at a time.
+
+    Use when the user asks for instances in a given state, including across
+    projects with all_projects=true. For the current project only,
+    get_instance(status=...) does the same and can also return a summary.
+    The status is checked against Nova's status list before OpenStack is
+    called.
     
     Args:
         status: Nova server status to filter by, case-insensitive (ACTIVE,

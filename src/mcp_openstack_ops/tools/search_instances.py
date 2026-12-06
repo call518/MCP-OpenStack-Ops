@@ -9,6 +9,7 @@ from fastmcp.exceptions import ToolError
 
 from ..connection import CrossProjectReadError
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
@@ -16,7 +17,7 @@ from ..paging import DEFAULT_PAGE_LIMIT, Page, page_fields_of
 from ..services.compute import search_instances as _search_instances
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def search_instances(
     search_term: str, 
     search_in: str = "name",
@@ -27,7 +28,13 @@ async def search_instances(
     all_projects: bool = False
 ) -> str:
     """
-    Search for OpenStack instances based on various criteria with efficient pagination.
+    Search instances by partial match on name, status, host, flavor, image
+    or availability zone, optionally across projects (all_projects=true).
+
+    Use when the user knows only part of a name or another attribute. For
+    exact names or IDs use get_instance or get_instance_details; for one
+    exact status use get_instances_by_status. Matching needs every
+    instance, so it is slower than those on large projects.
     
     Functions:
     - Search instances by name, status, host, flavor, image, or availability zone

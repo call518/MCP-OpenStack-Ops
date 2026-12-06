@@ -6,17 +6,26 @@ from datetime import datetime
 from ..connection import cross_project_items_scope
 from ..functions import get_server_groups as _get_server_groups
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_server_groups(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                             include_total_count: bool = False) -> str:
     """
-    List all server groups with their details
+    List Nova server groups (like 'openstack server group list --long'): id,
+    name, policies (affinity, anti-affinity, soft-affinity,
+    soft-anti-affinity), members (instance IDs), member_count, metadata,
+    project_id, user_id, created_at and updated_at.
+
+    Use when the user asks which instances are kept together or apart, or
+    before placing an instance in a group. The member instances themselves
+    are in get_instance. Without all_projects it lists the current
+    project's groups. A failure returns an "Error: ..." text.
 
     Args:
         all_projects: If True, include every project the credential's OpenStack

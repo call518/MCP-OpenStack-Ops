@@ -2,11 +2,11 @@
 
 import json
 
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..services.key_manager import get_secret_acl as _query
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_secret_acl(name_or_ref: str, target_type: str = "secret") -> str:
     """Show the read ACL of a Barbican secret or container.
 

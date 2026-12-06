@@ -2,18 +2,21 @@
 
 import json
 
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.orchestration import get_heat_stack_details as _query
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_heat_stack_details(stack_name: str, section: str = 'resources',
                                  nested_depth: int = 0,
                                  limit: int = DEFAULT_PAGE_LIMIT,
                                  marker: str = "",
                                  include_total_count: bool = False) -> str:
     """Query resources, events, template, or outputs for a Heat stack.
+
+    Use when the user asks what one stack contains, why it failed, or what
+    it outputs. To list stacks and their status use get_heat_stacks.
 
     Args:
         stack_name: Stack name or ID.

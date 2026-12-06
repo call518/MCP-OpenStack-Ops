@@ -2,12 +2,12 @@
 
 import json
 
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.network import set_network_agents as _query
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_network_agents(limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                              include_total_count: bool = False) -> str:
     """List Neutron agents (like 'openstack network agent list').

@@ -3,14 +3,18 @@
 import json
 
 from ..functions import set_identity_groups
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_identity_groups(group_name: str = "", domain_id: str = "default", limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                               include_total_count: bool = False) -> str:
     """List Keystone groups subject to cloud policy, or show one group.
+
+    Use when the user asks which user groups exist. Users are in
+    get_user_list; roles granted to users and groups on the project are in
+    get_role_assignments.
 
     Args:
         group_name: Optional group name or ID. When provided, show that group;

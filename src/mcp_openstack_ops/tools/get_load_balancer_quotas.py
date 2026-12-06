@@ -5,17 +5,29 @@ from datetime import datetime
 
 from ..functions import get_load_balancer_quotas as _get_load_balancer_quotas
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_load_balancer_quotas(project_id: str = "", limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                                    include_total_count: bool = False) -> str:
     """
-    Get load balancer quotas for a project or all projects.
+    Show Octavia quotas (like 'openstack loadbalancer quota show/list'):
+    load_balancer, listener, pool, health_monitor and member limits. -1 is
+    Octavia's value for unlimited, but this tool also reports -1 when
+    Octavia omits a field.
+
+    Use when the user asks how many load balancer objects a project may
+    create. Nova, Neutron and Cinder quotas are in get_quota. With
+    project_id the result has quota; without it, quotas lists the entries
+    Octavia returns, which OpenStack policy may limit. These are limits,
+    not counts of existing objects. Needs the Octavia service; when it is
+    missing or the request fails, result.success is
+    false with error.
     
     Args:
         project_id: Optional project ID. If empty, shows quotas for all projects.

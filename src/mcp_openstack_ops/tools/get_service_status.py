@@ -5,13 +5,14 @@ from datetime import datetime
 
 from ..functions import get_service_status as _get_service_status
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_service_status(limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                              include_total_count: bool = False) -> str:
     """
@@ -29,7 +30,11 @@ async def get_service_status(limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
     summary.running_services counts service records only; summary.api_probes
     counts probes. Keystone and the Keystone endpoint catalog are not covered.
 
-    Use when user requests service status, API status, health checks, or service troubleshooting.
+    Use when the user asks whether OpenStack services are up or for a health
+    check. For the Keystone service catalog use get_services; for Nova
+    compute services with their hypervisors use get_compute_agents; for
+    Neutron agents alone use get_network_agents. A Heat or service section the credential may
+    not read appears as a row with an error, not as a missing service.
     
     Args:
         limit: Most items to return (default 50, at most the server's LIST_MAX_LIMIT)

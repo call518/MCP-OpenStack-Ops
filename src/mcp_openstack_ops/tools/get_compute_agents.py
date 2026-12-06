@@ -3,11 +3,11 @@
 import json
 
 from ..functions import get_compute_agents as _get_compute_agents
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_keys
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_compute_agents(agent_id: str = "", host: str = "", limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                              include_total_count: bool = False) -> str:
     """List Nova compute services with their hypervisors, or show one service

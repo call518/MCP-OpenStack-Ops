@@ -5,12 +5,13 @@ from datetime import datetime
 
 from ..functions import get_usage_statistics as _get_usage_statistics
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_usage_statistics(start_date: str = "", end_date: str = "") -> str:
     """
     Get current-project Nova allocation-hours and separate current snapshots.

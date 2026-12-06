@@ -5,15 +5,24 @@ from datetime import datetime
 
 from ..functions import get_project_details as _get_project_details
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_project_details(project_name: str = "", all_projects: bool = False) -> str:
     """
-    Get OpenStack project details (similar to 'openstack project list/show').
+    Show the current project's details (similar to 'openstack project
+    show'): the project record, its role assignments (user and role), resource
+    counts for compute, volume, network and image, and its Nova, Neutron and
+    Cinder quotas. With all_projects, list or show other projects.
+
+    Use when the user asks for an overview of a project. For quotas alone use
+    get_quota; for role assignments across users use get_role_assignments;
+    for allocation against quota use get_resource_monitoring. Another
+    project's name without all_projects returns success false.
     
     Args:
         project_name: Name of specific project to show details for (optional).

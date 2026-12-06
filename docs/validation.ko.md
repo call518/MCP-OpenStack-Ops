@@ -1269,3 +1269,16 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   다른 프로젝트 조회에는 `get_instance_details`, `get_instances_by_status`,
   `search_instances`를 안내하는지 확인합니다. 이전 설명에서는 이 케이스가 실패했습니다.
   설명과 사용 가이드만 바뀌었고 도구 동작은 그대로이며 live 점검은 하지 않았습니다.
+- **읽기 전용 annotation 추가와 읽기 도구 설명 개정 후 로컬 단위 테스트 (2026-12-06,
+  `9b549e6` 기반의 커밋 전 작업 트리):** `uv run pytest -q`로 1460/1460 (100%), 실패와
+  skip 없음. 새 케이스는 없고, `ALLOW_MODIFY_OPERATIONS`를 끈 상태와 켠 상태로 실행하는
+  기존 등록 케이스가 `get_*`, `search_*` 도구 72개 모두에 `readOnlyHint: true`가 붙고
+  어떤 `set_*` 도구도 이를 주장하지 않는지도 확인합니다. annotation을 붙이기 전에, 공유
+  `set_*` 서비스 함수를 호출하는 모든 `get_*` 도구가 고정된 읽기 action(`list`, `show`,
+  `associations`, `stats`, `status`)만 넘기고 그 분기가 GET 또는 find 호출만 하는지
+  점검했습니다. 읽기 도구 설명 29개(Glama가 C로 평가한 14개, B로 평가한 12개, 그리고
+  `get_load_balancer_list`, `get_load_balancer_details`, `get_load_balancer_status`)를 언제 쓰는지와 그 밖의 경우 쓸 형제 도구를 밝히도록
+  고쳤고, 설명에 나오는 도구 이름은 모두 등록된 도구입니다. 읽기 도구 설명 2개는 언급한
+  `set_*` 도구가 `ALLOW_MODIFY_OPERATIONS=true`일 때만 존재한다고 밝힙니다. ruff는 변경
+  파일에서 문제를 보고하지 않았습니다. 설명과 annotation만 바뀌었고 도구 동작은 그대로이며
+  live 점검은 하지 않았습니다. Glama TDQS 점수는 다시 측정하지 않았습니다.

@@ -3,10 +3,10 @@
 import json
 
 from ..functions import get_gnocchi_measures as _get_gnocchi_measures
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_gnocchi_measures(
     metric: str,
     resource_id: str = "",

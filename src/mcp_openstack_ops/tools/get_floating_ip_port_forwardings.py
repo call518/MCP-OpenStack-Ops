@@ -2,11 +2,11 @@
 
 import json
 
-from ..mcp_main import mcp
+from ..mcp_main import READ_ONLY_TOOL, mcp
 from ..services.network import set_floating_ip_port_forwarding as _query
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_floating_ip_port_forwardings(
     floating_ip_id: str = "",
     floating_ip_address: str = "",

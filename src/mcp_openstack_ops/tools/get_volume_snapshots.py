@@ -8,6 +8,7 @@ from fastmcp.exceptions import ToolError
 from ..connection import CrossProjectReadError, cross_project_items_scope
 from ..functions import get_volume_snapshots as _get_volume_snapshots
 from ..mcp_main import (
+    READ_ONLY_TOOL,
     logger,
     mcp,
 )
@@ -15,7 +16,7 @@ from ..paging import DEFAULT_PAGE_LIMIT, Page, paginate_key
 from ..services.storage import CINDER_UNAVAILABLE
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY_TOOL)
 async def get_volume_snapshots(all_projects: bool = False, limit: int = DEFAULT_PAGE_LIMIT, marker: str = "",
                                include_total_count: bool = False) -> str:
     """
@@ -27,7 +28,9 @@ async def get_volume_snapshots(all_projects: bool = False, limit: int = DEFAULT_
     - Show snapshot creation and modification dates
     - Provide snapshot size and usage information
     
-    Use when user requests snapshot information, backup queries, or volume restoration planning.
+    Use when the user asks about Cinder volume snapshots. Volume backups are
+    in get_volume_backups; image snapshots of instances are images, listed
+    by get_image_detail_list.
     
     Args:
         all_projects: If True, include every project the credential's OpenStack
