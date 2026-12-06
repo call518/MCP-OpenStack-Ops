@@ -280,3 +280,18 @@ async def test_migration_all_projects_needs_no_instance(monkeypatch):
     assert result['success'] is False
     assert 'without instance_name' in result['error']
     conn.compute.migrations.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_get_instance_description_matches_its_project_scope():
+    """get_instance has no all_projects, so it must not claim to replace the
+    instance tools that have it, and must name them for cross-project reads."""
+    tools_by_name = {tool.name: tool for tool in await mcp.list_tools()}
+    get_instance = tools_by_name['get_instance']
+    assert 'all_projects' not in get_instance.parameters['properties']
+    assert 'Consolidates' not in get_instance.description
+    assert 'current project' in get_instance.description
+    for sibling in ('get_instance_details', 'get_instances_by_status',
+                    'search_instances'):
+        assert 'all_projects' in tools_by_name[sibling].parameters['properties']
+        assert sibling in get_instance.description

@@ -1262,3 +1262,10 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   상태에서 `get_instance`가 200을 반환했으며 서버는 OpenStack에 연결했습니다. 404나
   `Session terminated`는 나타나지 않았습니다. OpenWebUI의 직접 MCP 연결과 Claude
   Code는 확인하지 않았습니다.
+- **`get_instance` 설명 수정 후 로컬 단위 테스트 (2026-12-06, `89db4c4` 기반의 커밋 전
+  작업 트리):** `uv run pytest -q`로 1460/1460 (100%), 실패와 skip 없음(이전
+  1459/1459). 새 케이스 1개: `get_instance`에는 `all_projects` 파라미터가 없으므로, 설명이
+  다른 인스턴스 도구를 통합한다고 주장하지 않고, 현재 프로젝트만 조회한다고 밝히며,
+  다른 프로젝트 조회에는 `get_instance_details`, `get_instances_by_status`,
+  `search_instances`를 안내하는지 확인합니다. 이전 설명에서는 이 케이스가 실패했습니다.
+  설명과 사용 가이드만 바뀌었고 도구 동작은 그대로이며 live 점검은 하지 않았습니다.

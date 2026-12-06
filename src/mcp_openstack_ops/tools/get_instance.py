@@ -36,18 +36,21 @@ async def get_instance(
     case_sensitive: bool = False
 ) -> str:
     """
-    Unified instance query tool supporting all instance retrieval patterns.
-    Consolidates functionality from get_instance_details, get_instance_by_name, get_instances_by_status, and search_instances.
-    
+    Query the current project's instances by name, ID, status, or search term.
+
     Functions:
     - Get specific instances by names or IDs
     - Filter instances by status (ACTIVE, SHUTOFF, ERROR, etc.)
     - Search instances across multiple fields (name, flavor, image, host, etc.)
     - List all instances with pagination
     - Support both summary and detailed information modes
-    
-    Use when user requests instance information, status checks, or instance searches.
-    
+
+    Use when the user asks about instances in the current project. It applies
+    one query mode per call, in this order: all_instances, names, ids, status,
+    search_term. It reads the current project only and has no all_projects
+    parameter; for other or all projects use get_instance_details,
+    get_instances_by_status, or search_instances with all_projects=true.
+
     Args:
         names: Specific instance name(s) to retrieve (comma-separated: "vm1,vm2,vm3")
         ids: Specific instance ID(s) to retrieve (comma-separated)

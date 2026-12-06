@@ -429,7 +429,9 @@ Post-Action Status:
 `get_instance`는 이름, ID, 상태, 자유 검색으로 찾는 기능을 하나의 도구로 묶고, 페이지
 처리와 요약·상세 출력을 제공합니다. 예: `get_instance(names="vm1,vm2")`. 전용 도구인
 `get_instance_details`, `get_instance_by_name`, `get_instances_by_status`,
-`search_instances`도 함께 제공됩니다.
+`search_instances`도 함께 제공됩니다. `get_instance`는 현재 프로젝트만 조회합니다.
+다른 프로젝트나 모든 프로젝트를 조회하려면 `get_instance_details`,
+`get_instances_by_status`, `search_instances`를 `all_projects=true`로 사용합니다.
 
 ## 대규모 프로젝트와 페이지 처리
 

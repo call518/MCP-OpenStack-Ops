@@ -1491,3 +1491,12 @@ an earlier full summary.
   with MCPO left running and not reconnecting, `get_instance` returned 200
   and the server reached OpenStack. No 404 or `Session terminated` appeared.
   OpenWebUI's direct MCP connection and Claude Code were not checked.
+- **Local unit tests after correcting the `get_instance` description (2026-12-06;
+  uncommitted working tree based on `89db4c4`):** 1460/1460 (100%) with
+  `uv run pytest -q`, no failures or skipped tests (1459/1459 before). One new
+  case: `get_instance` has no `all_projects` parameter, so its description no
+  longer claims to consolidate the other instance tools, states that it reads
+  the current project, and names `get_instance_details`,
+  `get_instances_by_status` and `search_instances` for cross-project reads;
+  the case failed on the previous description. Description and usage-guide
+  change only; tool behavior is unchanged and no live check was run.

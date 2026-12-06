@@ -433,7 +433,9 @@ finished operation. Check the final state with a read tool when it matters.
 tool, with pagination and summary or detailed output, for example
 `get_instance(names="vm1,vm2")`. The dedicated tools `get_instance_details`,
 `get_instance_by_name`, `get_instances_by_status` and `search_instances` are
-also available.
+also available. `get_instance` reads only the current project; to read other
+or all projects, use `get_instance_details`, `get_instances_by_status` or
+`search_instances` with `all_projects=true`.
 
 ## Large projects and pagination
 
