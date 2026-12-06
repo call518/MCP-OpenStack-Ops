@@ -1560,3 +1560,14 @@ an earlier full summary.
   directory is still passed. One new case requires a default for every
   optional field. `mcpb validate` passes the manifest schema. Claude Desktop
   itself was not checked.
+- **Claude Desktop check of the Rally report settings (2026-12-07; partial;
+  `.mcpb` 5.1.5 built from `aa3e1f9`, run by the user):** with
+  **Rally report directory** empty, `get_rally_report_list` and
+  `get_rally_report_analysis` were not listed. After a directory of Rally
+  reports was chosen and Claude Desktop restarted, both tools were listed and
+  returned results. With **Max Rally report size** set to 1000, the analysis
+  returned `REPORT_TOO_LARGE` with the 1000-byte limit, so the field reaches
+  the server. The field showed 67108864; whether that install was new or an
+  update was not recorded. The user also compared 5.1.4, which lacks the
+  empty defaults, and reported that its problem with the empty Rally report
+  directory is fixed in 5.1.5. Docker Compose mounts were not checked.

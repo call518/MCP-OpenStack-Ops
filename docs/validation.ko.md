@@ -1317,3 +1317,12 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   `""`이며, 같은 함수가 빈 값을 전달하고 고른 디렉터리는 그대로 전달합니다. 새 케이스
   1개는 모든 선택 항목에 기본값이 있는지 확인합니다. `mcpb validate`는 manifest 스키마를
   통과했습니다. Claude Desktop 자체에서는 점검하지 않았습니다.
+- **Rally 리포트 설정의 Claude Desktop 점검 (2026-12-07, partial, `aa3e1f9`로 빌드한
+  `.mcpb` 5.1.5, 사용자가 수행):** **Rally report directory**를 비우면
+  `get_rally_report_list`와 `get_rally_report_analysis`가 목록에 없었습니다. Rally
+  리포트 디렉터리를 고르고 Claude Desktop을 다시 시작하자 두 도구가 목록에 나타나 결과를
+  반환했습니다. **Max Rally report size**를 1000으로 두자 분석이 1000바이트 제한과 함께
+  `REPORT_TOO_LARGE`를 반환했으므로, 이 항목 값은 서버에 전달됩니다. 이 항목에는
+  67108864가 표시되었으며, 새 설치였는지 업데이트였는지는 기록되지 않았습니다. 사용자는
+  빈 기본값이 없는 5.1.4도 비교했으며, Rally 리포트 디렉터리를 비웠을 때의 문제가
+  5.1.5에서 고쳐졌다고 보고했습니다. Docker Compose 마운트는 점검하지 않았습니다.
