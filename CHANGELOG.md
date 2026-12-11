@@ -4,6 +4,11 @@ Generated from Git history by `python scripts/generate_changelog.py`.
 Each release lists its non-merge commits, newest first, except commits
 that change only CHANGELOG.md; dates are tag dates in UTC.
 
+## [5.1.8](https://github.com/call518/MCP-OpenStack-Ops/compare/5.1.7...5.1.8) - 2026-12-11
+
+- chore(release): add CHANGELOG.md generated from release tags ([a9776c2](https://github.com/call518/MCP-OpenStack-Ops/commit/a9776c270582e4cb675c5b3297b13021d04a06c7))
+- chore(release): show each commit's author date in UTC in release notes ([b073963](https://github.com/call518/MCP-OpenStack-Ops/commit/b073963f7efd6294959bd61bc1132b1cf3620fdb))
+
 ## [5.1.7](https://github.com/call518/MCP-OpenStack-Ops/compare/5.1.6...5.1.7) - 2026-12-07
 
 - deps(deps): bump cryptography from 50.0.2 to 51.0.0 ([4ed57b8](https://github.com/call518/MCP-OpenStack-Ops/commit/4ed57b8346779179ce70767cda618ff32bd8a01a))
