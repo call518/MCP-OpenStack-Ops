@@ -13,6 +13,8 @@ from scripts import publish_release
 REPOSITORY = "example/project"
 CURRENT = "b" * 40
 BASE = "a" * 40
+# 1765411326 is 2025-12-11 00:02:06 UTC (2025-12-11 09:02:06 +0900).
+AUTHORED = 1765411326
 
 
 @pytest.fixture
@@ -46,8 +48,10 @@ def commands(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             return ""
         if args[:2] == ("git", "log"):
             return (
-                f"{CURRENT}\0fix: second change\n\n```sh\n$(touch marker)\n```\n\0\n"
-                f"{'c' * 40}\0feat: first change\n\nBREAKING CHANGE: use start\n\0"
+                f"{CURRENT}\0{AUTHORED}\0"
+                "fix: second change\n\n```sh\n$(touch marker)\n```\n\0\n"
+                f"{'c' * 40}\0{AUTHORED - 60}\0"
+                "feat: first change\n\nBREAKING CHANGE: use start\n\0"
             )
         raise AssertionError(args)
 
@@ -80,6 +84,16 @@ def test_uses_previous_published_release_across_pages(commands) -> None:
     assert "--reverse" not in log and "--topo-order" in log
     assert f"{BASE}..{CURRENT}" in log
     assert not Path(args[args.index("--notes-file") + 1]).exists()
+
+
+def test_notes_show_author_date_in_utc(commands) -> None:
+    # The date comes from %at, so it does not depend on the runner's time zone.
+    publish_release.publish_release(REPOSITORY, "0.6.6")
+    _, notes = commands["created"][0]
+    log = next(call for call in commands["calls"] if call[:2] == ("git", "log"))
+    assert "--format=%H%x00%at%x00%B%x00" in log
+    assert f"/commit/{CURRENT})\n2025-12-11 00:02:06 UTC\n\n````text\n" in notes
+    assert f"/commit/{'c' * 40})\n2025-12-11 00:01:06 UTC\n\n```text\n" in notes
 
 
 def test_published_release_is_not_overwritten(commands) -> None:

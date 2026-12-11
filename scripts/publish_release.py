@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -21,7 +22,7 @@ def command(*args: str) -> str:
 
 
 def release_notes(repository: str, tag: str, previous: str | None) -> str:
-    """Collect full commit messages in newest-first topological order."""
+    """Collect full commit messages with UTC author dates, newest first (topo)."""
     current = command("git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
     revision = current
     if previous:
@@ -34,7 +35,7 @@ def release_notes(repository: str, tag: str, previous: str | None) -> str:
         "git",
         "log",
         "--topo-order",
-        "--format=%H%x00%B%x00",
+        "--format=%H%x00%at%x00%B%x00",
         revision,
         "--",
     )
@@ -44,8 +45,9 @@ def release_notes(repository: str, tag: str, previous: str | None) -> str:
         f"Changes since {previous}." if previous else "Initial release.",
         "",
     ]
-    for index in range(0, len(parts) - 1, 2):
-        sha, message = parts[index].strip(), parts[index + 1].strip()
+    for index in range(0, len(parts) - 1, 3):
+        sha, message = parts[index].strip(), parts[index + 2].strip()
+        authored = datetime.fromtimestamp(int(parts[index + 1]), UTC)
         # A longer fence preserves messages containing Markdown code fences.
         fence = "`" * max(
             3, max((len(m) + 1 for m in re.findall(r"`+", message)), default=3)
@@ -53,6 +55,8 @@ def release_notes(repository: str, tag: str, previous: str | None) -> str:
         notes.extend(
             [
                 f"### [{sha[:7]}](https://github.com/{repository}/commit/{sha})",
+                f"{authored:%Y-%m-%d %H:%M:%S} UTC",
+                "",
                 f"{fence}text",
                 message,
                 fence,
