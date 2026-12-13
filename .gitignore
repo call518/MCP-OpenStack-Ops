@@ -19,7 +19,6 @@ mcp-config.json.*.local
 **/.pytest_cache/
 
 .vscode*
-#.github/copilot-instructions.md
 *.swp
 
 # Windows download metadata

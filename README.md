@@ -790,8 +790,9 @@ The feature table marks implemented API paths, not verification against every Op
 
 ## Contributing
 
-Contributions are welcome. See the [development guide](docs/development.md) for
-running the tests, adding tools, and the pull request workflow.
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+pull request workflow and checks, and the [development guide](docs/development.md)
+for running the tests and adding tools.
 
 ## License
 

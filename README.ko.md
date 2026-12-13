@@ -785,8 +785,8 @@ payload를 받거나 반환하지 않습니다. 사용자 인증서와 키는 MC
 
 ## 기여
 
-기여를 환영합니다. 테스트 실행, 도구 추가, pull request 절차는
-[개발 가이드](docs/development.ko.md)를 참고하세요.
+기여를 환영합니다. pull request 절차와 점검은 [CONTRIBUTING.ko.md](CONTRIBUTING.ko.md)를,
+테스트 실행과 도구 추가는 [개발 가이드](docs/development.ko.md)를 참고하세요.
 
 ## 라이선스
 

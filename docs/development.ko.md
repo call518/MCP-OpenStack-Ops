@@ -380,8 +380,5 @@ import를 추가할 필요가 없습니다.
 
 ## 기여
 
-1. 저장소를 fork합니다.
-2. 기능 브랜치를 만듭니다(`git checkout -b feature/amazing-feature`).
-3. 변경 사항을 커밋합니다(`git commit -m 'Add some amazing feature'`).
-4. 브랜치를 push합니다(`git push origin feature/amazing-feature`).
-5. Pull Request를 엽니다.
+pull request 절차와 필요한 점검은 [CONTRIBUTING.ko.md](../CONTRIBUTING.ko.md)를
+참고하세요.
