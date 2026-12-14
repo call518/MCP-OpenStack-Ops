@@ -4,6 +4,14 @@ Generated from Git history by `python scripts/generate_changelog.py`.
 Each release lists its non-merge commits, newest first, except commits
 that change only CHANGELOG.md; dates are tag dates in UTC.
 
+## [5.1.9](https://github.com/call518/MCP-OpenStack-Ops/compare/5.1.8...5.1.9) - 2026-12-14
+
+- deps(deps): bump fastmcp from 4.2.6 to 4.2.8 ([dc1620d](https://github.com/call518/MCP-OpenStack-Ops/commit/dc1620de08aeec48ad05ffc5906b109a051191ac))
+- deps(deps): bump ruff from 0.17.6 to 0.17.7 ([12c295c](https://github.com/call518/MCP-OpenStack-Ops/commit/12c295cfa5c14dc618c047c460b866a3fd6f5ccc))
+- deps(deps): bump cryptography from 51.0.0 to 51.0.1 ([ce950c1](https://github.com/call518/MCP-OpenStack-Ops/commit/ce950c177d4e9423c3e6eb12e8e5581bccb4b985))
+- docs: add CONTRIBUTING guide and drop Copilot instructions ([3c1666e](https://github.com/call518/MCP-OpenStack-Ops/commit/3c1666ed48ab5a2d8d05a4f5d77e28f9dcc6c48a))
+- Fix LICENSE ([372fcc3](https://github.com/call518/MCP-OpenStack-Ops/commit/372fcc37a6c859b7986eba2ecd8ea3d70b7b94c0))
+
 ## [5.1.8](https://github.com/call518/MCP-OpenStack-Ops/compare/5.1.7...5.1.8) - 2026-12-11
 
 - chore(release): add CHANGELOG.md generated from release tags ([a9776c2](https://github.com/call518/MCP-OpenStack-Ops/commit/a9776c270582e4cb675c5b3297b13021d04a06c7))
