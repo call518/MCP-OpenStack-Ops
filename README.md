@@ -93,6 +93,13 @@ troubleshooting, security, batch actions, and multi-tool reports.
 
 ![Example Cluster Status](img/screenshot-claude-desktop.png)
 
+<details>
+<summary><b>Example: the same request in OpenWebUI</b></summary>
+
+![Cluster status report in OpenWebUI](img/screenshot-example-cluster-status.png)
+
+</details>
+
 **The same project in the OpenStack Dashboard (Epoxy 2025.1)**
 
 ![OpenStack Dashboard (Epoxy 2025.1)](img/screenshot-openstack-dashboard.png)
@@ -102,6 +109,8 @@ troubleshooting, security, batch actions, and multi-tool reports.
 You need an OpenStack account (Keystone host, project, user name, password)
 whose APIs are reachable from the computer that runs the server. Pick one of
 the two paths below; both start read-only.
+
+![Flow diagram of the Quick Start](img/MCP-Workflow-of-Quickstart-Tutorial.png)
 
 <a id="claude-desktop-integration"></a>
 

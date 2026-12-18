@@ -298,6 +298,13 @@ path or the OpenWebUI → MCPO → MCP server → OpenStack path, depending on t
 connection selected in the chat. For the MCPO option, the documentation URL
 above should also list the generated tool endpoints.
 
+Once tools respond, you can ask for multi-tool reports. The screenshot below is
+a cluster status report from an earlier release (September 2025) through MCPO;
+the `get_cluster_status` tool it called has since been removed, so the tools
+used and the report's layout differ today.
+
+![Cluster status report in OpenWebUI](../img/screenshot-example-cluster-status.png)
+
 ## Troubleshooting
 
 For connection failures, inspect the services used by the selected path:

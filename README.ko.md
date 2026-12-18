@@ -91,6 +91,13 @@ SHUTOFF 상태인 인스턴스를 찾아줘
 
 ![Example Cluster Status](img/screenshot-claude-desktop.png)
 
+<details>
+<summary><b>예시: 같은 요청을 OpenWebUI에서 실행한 결과</b></summary>
+
+![OpenWebUI에서 만든 클러스터 상태 보고서](img/screenshot-example-cluster-status.png)
+
+</details>
+
 **같은 프로젝트를 OpenStack Dashboard(Epoxy 2025.1)에서 본 모습**
 
 ![OpenStack Dashboard (Epoxy 2025.1)](img/screenshot-openstack-dashboard.png)
@@ -100,6 +107,8 @@ SHUTOFF 상태인 인스턴스를 찾아줘
 서버를 실행하는 컴퓨터에서 API에 접근할 수 있는 OpenStack 계정(Keystone
 호스트, 프로젝트, 사용자 이름, 비밀번호)이 필요합니다. 아래 두 방법 중 하나를
 고르세요. 두 방법 모두 읽기 전용으로 시작합니다.
+
+![빠른 시작 흐름도](img/MCP-Workflow-of-Quickstart-Tutorial.png)
 
 <a id="claude-desktop-integration"></a>
 

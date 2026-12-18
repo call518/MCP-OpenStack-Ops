@@ -297,6 +297,13 @@ mcp-openstack-ops로 내 OpenStack 프로젝트의 인스턴스를 나열해줘.
 OpenWebUI → MCPO → MCP 서버 → OpenStack 경로가 동작하는 것입니다. MCPO 방식이면
 위의 문서 URL에도 자동 생성된 도구 endpoint가 나열되어야 합니다.
 
+도구가 응답하면 여러 도구를 조합한 보고서도 요청할 수 있습니다. 아래 스크린샷은
+이전 릴리스(2025년 9월)에서 MCPO를 거쳐 만든 클러스터 상태 보고서입니다. 이때
+호출한 `get_cluster_status` 도구는 이후 제거되었으므로, 지금은 사용하는 도구와
+보고서 구성이 다릅니다.
+
+![OpenWebUI에서 만든 클러스터 상태 보고서](../img/screenshot-example-cluster-status.png)
+
 ## 문제 해결
 
 연결이 실패하면 선택한 경로에 쓰이는 서비스의 로그를 확인하세요.
