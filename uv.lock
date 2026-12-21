@@ -779,7 +779,7 @@ requires-dist = [
     { name = "fastmcp", specifier = ">=4.1.6" },
     { name = "gnocchiclient", specifier = ">=7.2.0,<8" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.28.1" },
-    { name = "openstacksdk", specifier = ">=4.1.0,<=4.26.0" },
+    { name = "openstacksdk", specifier = ">=4.1.0,<=4.27.0" },
     { name = "pre-commit", specifier = ">=4.6.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.21.0" },
@@ -834,7 +834,7 @@ wheels = [
 
 [[package]]
 name = "openstacksdk"
-version = "4.26.0"
+version = "4.27.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -851,9 +851,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3f/9c/dd3ea500bfbad807ccd9fe508dda83c88f0de5eac27fcb24966f6993eac8/openstacksdk-4.26.0.tar.gz", hash = "sha256:ab89b8a378af9ba74de87cf37c3f48219cdf4bf0189638a638eb0bd844888b0d", size = 1507259, upload-time = "2026-11-26T12:11:33.746Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/bc/c2/3f13394bb5fbc4b27af73cc1614f95d79f3ed52c8a5722fc80f4681a953a/openstacksdk-4.27.0.tar.gz", hash = "sha256:b21cba1bd7d2981c7b18d7fc7d57b2e74d23ed3a6deea6d31a871336adef3b8d", size = 1540755, upload-time = "2026-12-17T14:16:16.831Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/27/ef/6625534eff0d7e58d3409644ded7cef582879c081701a163c5f8e8c113bf/openstacksdk-4.26.0-py3-none-any.whl", hash = "sha256:e230401a4f0df3c239c7945c4abb8b5edef8059d11afb8b208b38503a20aad9e", size = 2090807, upload-time = "2026-11-26T12:11:32.232Z" },
+    { url = "https://files.pythonhosted.org/packages/37/23/42812bb8609d2988047a53a3c80774603941c724fd5cb9021b5bddaf77dc/openstacksdk-4.27.0-py3-none-any.whl", hash = "sha256:63329056b1e2826895bb1fc652a1dae0aabbb57c41fbab824e29c90683f2a406", size = 2140713, upload-time = "2026-12-17T14:16:15.236Z" },
 ]
 
 [[package]]
