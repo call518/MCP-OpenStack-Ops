@@ -47,8 +47,9 @@ uv run pre-commit install
   [OpenStack CLI와 MCP 도구 매핑](README.ko.md#-openstack-cli와-mcp-도구-매핑)과
   [docs/validation.ko.md](docs/validation.ko.md)를 고칩니다.
   live 클라우드에서 확인하지 않은 경로는 **Live unverified**로 표시합니다.
-- **CHANGELOG.md**: 직접 고치지 않습니다. 릴리스 때
-  `scripts/generate_changelog.py`가 Git 기록으로 생성합니다.
+- **CHANGELOG.md**: Git에 두지 않습니다. 릴리스 workflow가
+  `scripts/generate_changelog.py`로 Git 기록에서 생성해 각 GitHub Release에
+  첨부합니다.
 
 ## pull request 전 점검
 

@@ -51,8 +51,9 @@ hook, which blocks commits that contain secrets.
   [OpenStack CLI vs MCP Tools Mapping](README.md#-openstack-cli-vs-mcp-tools-mapping)
   and [docs/validation.md](docs/validation.md). Mark paths not checked against a
   live cloud as **Live unverified**.
-- **CHANGELOG.md**: do not edit it. It is generated from Git history at release
-  time by `scripts/generate_changelog.py`.
+- **CHANGELOG.md**: it is not kept in Git. The release workflow generates it
+  from Git history with `scripts/generate_changelog.py` and attaches it to each
+  GitHub Release.
 
 ## Check before you open a pull request
 

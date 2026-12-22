@@ -177,11 +177,26 @@ def test_release_job_is_separate_and_uses_scoped_permissions() -> None:
     assert job["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert job["steps"][-1]["run"] == (
         'python3 -m scripts.publish_release "$RELEASE_TAG" mcpb-dist/*.mcpb'
+        " changelog/CHANGELOG.md"
     )
     assert job["steps"][1]["with"] == {"name": "mcpb", "path": "mcpb-dist/"}
+    assert job["steps"][2]["with"] == {"name": "changelog", "path": "changelog/"}
     build = workflow["jobs"]["build"]["steps"]
     assert any("scripts/build-mcpb.sh" in step.get("run", "") for step in build)
     assert any(step.get("with", {}).get("name") == "mcpb" for step in build)
+    assert any(
+        step.get("run") == 'python scripts/generate_changelog.py "$RELEASE_TAG"'
+        for step in build
+    )
+    assert any(
+        step.get("with", {})
+        == {
+            "name": "changelog",
+            "path": "CHANGELOG.md",
+            "if-no-files-found": "error",
+        }
+        for step in build
+    )
     for name in ("publish-to-testpypi", "publish-to-pypi"):
         assert workflow["jobs"][name]["permissions"] == {"id-token": "write"}
 
