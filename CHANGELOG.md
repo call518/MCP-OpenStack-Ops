@@ -4,6 +4,14 @@ Generated from Git history by `python scripts/generate_changelog.py`.
 Each release lists its non-merge commits, newest first, except commits
 that change only CHANGELOG.md; dates are tag dates in UTC.
 
+## [5.2.0](https://github.com/call518/MCP-OpenStack-Ops/compare/5.1.9...5.2.0) - 2026-12-22
+
+- deps(deps): bump docutils from 0.22.4 to 0.23.1 ([c2b0af5](https://github.com/call518/MCP-OpenStack-Ops/commit/c2b0af5d5f5a00f3b5c69ba556295165d5529402))
+- deps(deps): bump openstacksdk from 4.26.0 to 4.27.0 ([c4c847e](https://github.com/call518/MCP-OpenStack-Ops/commit/c4c847e2e72b4fab56d7599983572e94e8d9d9d9))
+- deps(deps): bump fastmcp from 4.2.8 to 4.2.10 ([87d096a](https://github.com/call518/MCP-OpenStack-Ops/commit/87d096a1d4ef45378caa277893bd23ceb7015dd0))
+- deps(deps): bump ruff from 0.17.7 to 0.17.8 ([b915fd5](https://github.com/call518/MCP-OpenStack-Ops/commit/b915fd5b858117757d1432d94de10de4a1109780))
+- docs: restore Quick Start flow diagram and use unreferenced screenshots ([a426968](https://github.com/call518/MCP-OpenStack-Ops/commit/a42696817e4be7b589c756f0bcbb7a9155adaa35))
+
 ## [5.1.9](https://github.com/call518/MCP-OpenStack-Ops/compare/5.1.8...5.1.9) - 2026-12-14
 
 - deps(deps): bump fastmcp from 4.2.6 to 4.2.8 ([dc1620d](https://github.com/call518/MCP-OpenStack-Ops/commit/dc1620de08aeec48ad05ffc5906b109a051191ac))
