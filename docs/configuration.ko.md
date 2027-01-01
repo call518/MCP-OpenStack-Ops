@@ -80,9 +80,11 @@ Options:
 
 ## 로컬 stdio 클라이언트
 
-Claude Desktop([Claude Desktop 가이드](claude-desktop-guide.ko.md)의 방법 2와 3)과
-[Codex](codex-guide.ko.md)는 서버를 직접 stdio로 시작하고, 설정은 자기 설정 파일의
-`env` 값으로 전달합니다. 변수는 네 묶음으로 나뉩니다.
+Claude Desktop([Claude Desktop 가이드](claude-desktop-guide.ko.md)의 방법 2와 3),
+[Codex](codex-guide.ko.md), Claude Code([방법 1](claude-code-guide.ko.md#방법-1-uvx로-명령-하나에-등록))는
+서버를 직접 stdio로 시작하고, 설정은 자기 설정 파일의 `env` 값으로 전달합니다. Claude
+Code에서는 `claude mcp add --env`가 이 값을 기록하며, `OS_PASSWORD`는 셸 변수에 대한 참조로
+넣습니다. 변수는 네 묶음으로 나뉩니다.
 
 | 묶음 | 변수 | 생략하면 |
 | --- | --- | --- |
@@ -171,7 +173,7 @@ Rally 리포트가 아닌 파일은 개수만 세고 표시하지 않습니다. 
 | --- | --- |
 | Docker Compose | `docker-compose.yml`에서 `mcp-server`의 볼륨 `/var/www/html:/rally-reports:ro` 주석을 풀고 호스트 쪽 경로를 리포트 디렉터리로 바꿉니다. `.env`에는 컨테이너 안 경로인 `RALLY_REPORT_DIR=/rally-reports`를 설정합니다. 그다음 `docker compose up -d --force-recreate mcp-server`를 실행합니다 |
 | Claude Desktop 확장 번들 | 확장 설정의 **Rally report directory** 항목에서 디렉터리를 고릅니다 |
-| Claude Desktop(`uvx` 또는 소스 체크아웃), Codex | 클라이언트 설정에서 서버의 `env`에 `RALLY_REPORT_DIR`를 추가합니다. 소스 체크아웃은 OpenStack에 처음 연결할 때에야 `.env`를 읽고, 이는 도구 등록 뒤이므로 `.env`에만 둔 값은 효과가 없습니다 |
+| Claude Desktop(`uvx` 또는 소스 체크아웃), Codex, Claude Code(`uvx`) | 클라이언트 설정에서 서버의 `env`에 `RALLY_REPORT_DIR`를 추가합니다. 소스 체크아웃은 OpenStack에 처음 연결할 때에야 `.env`를 읽고, 이는 도구 등록 뒤이므로 `.env`에만 둔 값은 효과가 없습니다 |
 | 직접 시작한 HTTP 서버 | 서버를 시작하기 전에 `RALLY_REPORT_DIR`를 export합니다 |
 
 ## OpenStack endpoint 구성

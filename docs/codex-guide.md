@@ -25,18 +25,21 @@ and runs it in a cached tool environment. Download it once before the first
 Codex start:
 
 ```bash
-uvx mcp-openstack-ops --help
+uvx --python 3.12 mcp-openstack-ops --help
 ```
 
 Later runs reuse the cached version and do not check for updates. To upgrade,
-run `uvx mcp-openstack-ops@latest --help` and restart Codex.
+run `uvx --python 3.12 mcp-openstack-ops@latest --help` and restart Codex.
+
+Keep `--python 3.12` in the command and `args`: the package supports only Python
+3.12, and without the option `uvx` can pick a newer installed version.
 
 Add this to `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.MCP-OpenStack-Ops]
 command = "uvx"
-args = ["mcp-openstack-ops", "--type", "stdio"]
+args = ["--python", "3.12", "mcp-openstack-ops", "--type", "stdio"]
 startup_timeout_sec = 120
 
 [mcp_servers.MCP-OpenStack-Ops.env]
@@ -125,6 +128,8 @@ authentication.
 Option 1 was checked on 2026-11-21 in Codex in the ChatGPT desktop app, which
 started the server with `uvx` from PyPI using this `config.toml` layout and
 `startup_timeout_sec = 120`; the app and package versions were not recorded.
+That check predates `--python 3.12` in `args`; on 2027-01-02 only an MCP client,
+not Codex, started the server with the new arguments.
 Codex CLI and the IDE extension read the same file but were not tested
 separately. Option 2, in single-account and multi-user mode, is **Live
 unverified**.

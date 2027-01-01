@@ -17,4 +17,4 @@ fi
 echo "🚀 Launching MCP Inspector with uvx..."
 
 npx -y @modelcontextprotocol/inspector \
-  -- uvx mcp-openstack-ops
+  -- uvx --python 3.12 mcp-openstack-ops

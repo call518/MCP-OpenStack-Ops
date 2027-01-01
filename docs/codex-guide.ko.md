@@ -23,18 +23,21 @@ ChatGPT 데스크톱 앱의 Codex, Codex CLI, Codex IDE 확장은 설정 파일
 환경에서 실행합니다. Codex를 처음 시작하기 전에 한 번 내려받아 두세요.
 
 ```bash
-uvx mcp-openstack-ops --help
+uvx --python 3.12 mcp-openstack-ops --help
 ```
 
 이후에는 캐시된 버전을 다시 쓰며 업데이트를 확인하지 않습니다. 업그레이드하려면
-`uvx mcp-openstack-ops@latest --help`를 실행하고 Codex를 다시 시작하세요.
+`uvx --python 3.12 mcp-openstack-ops@latest --help`를 실행하고 Codex를 다시 시작하세요.
+
+명령과 `args`의 `--python 3.12`는 빼지 마세요. 패키지는 Python 3.12만 지원하는데, 이
+옵션이 없으면 `uvx`가 설치된 더 새로운 버전을 고를 수 있습니다.
 
 `~/.codex/config.toml`에 다음을 추가합니다.
 
 ```toml
 [mcp_servers.MCP-OpenStack-Ops]
 command = "uvx"
-args = ["mcp-openstack-ops", "--type", "stdio"]
+args = ["--python", "3.12", "mcp-openstack-ops", "--type", "stdio"]
 startup_timeout_sec = 120
 
 [mcp_servers.MCP-OpenStack-Ops.env]
@@ -120,7 +123,9 @@ env_http_headers = { "X-OpenStack-Application-Credential-ID" = "OS_AC_ID", "X-Op
 
 방법 1은 2026-11-21에 ChatGPT 데스크톱 앱의 Codex에서 확인했습니다. 이 `config.toml`
 구성과 `startup_timeout_sec = 120`으로 PyPI의 패키지를 `uvx`로 시작했으며, 앱과
-패키지 버전은 기록하지 않았습니다. Codex CLI와 IDE 확장은 같은 파일을 읽지만 따로
+패키지 버전은 기록하지 않았습니다. 이 확인은 `args`에 `--python 3.12`를 넣기 전에
+한 것이며, 2027-01-02에는 Codex가 아닌 MCP 클라이언트로만 새 인자로 서버를
+시작했습니다. Codex CLI와 IDE 확장은 같은 파일을 읽지만 따로
 테스트하지 않았습니다. 방법 2는 단일 계정 모드와 다중 사용자 모드 모두 **Live
 unverified**입니다.
 

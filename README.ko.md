@@ -104,14 +104,14 @@ SHUTOFF 상태인 인스턴스를 찾아줘
 ## 빠른 시작
 
 서버를 실행하는 컴퓨터에서 API에 접근할 수 있는 OpenStack 계정(Keystone
-호스트, 프로젝트, 사용자 이름, 비밀번호)이 필요합니다. 아래 두 방법 중 하나를
-고르세요. 두 방법 모두 읽기 전용으로 시작합니다.
+호스트, 프로젝트, 사용자 이름, 비밀번호)이 필요합니다. 아래 세 방법 중 하나를
+고르세요. 세 방법 모두 읽기 전용으로 시작합니다.
 
 ![빠른 시작 흐름도](img/MCP-Workflow-of-Quickstart-Tutorial.png)
 
 <a id="claude-desktop-integration"></a>
 
-### 방법 A: Claude Desktop과 확장 번들 (가장 빠름)
+### 방법 A: Claude Desktop과 MCPB 확장 번들 (가장 빠름)
 
 1. 최신 [GitHub Release](https://github.com/call518/MCP-OpenStack-Ops/releases)에서
    `mcp-openstack-ops-<version>.mcpb`를 내려받습니다.
@@ -126,7 +126,46 @@ SHUTOFF 상태인 인스턴스를 찾아줘
 서버, 원격 커넥터)은 [Claude Desktop 가이드](docs/claude-desktop-guide.ko.md)에
 있습니다.
 
-### 방법 B: Docker Compose로 OpenWebUI 사용
+### 방법 B: Claude Code CLI에서 명령 하나로 등록
+
+필요한 것: [Claude Code](https://code.claude.com/docs/en/setup)와
+[uv](https://docs.astral.sh/uv/getting-started/installation/)(`uvx` 포함).
+
+1. `<...>` 값을 바꾸고, 클라우드에 맞지 않는 기본값을 고친 뒤 bash나 zsh
+   터미널에서 실행합니다. `${OS_PASSWORD}`는 그대로 두세요. 비밀번호가 아니라 이
+   참조만 저장됩니다.
+
+   ```bash
+   uvx --python 3.12 mcp-openstack-ops --help
+
+   claude mcp add --scope user openstack-ops \
+     --env OS_AUTH_HOST='<keystone-host>' \
+     --env OS_AUTH_PORT='5000' \
+     --env OS_PROJECT_NAME='<project>' \
+     --env OS_USERNAME='<user>' \
+     --env OS_PASSWORD='${OS_PASSWORD}' \
+     --env OS_AUTH_PROTOCOL='http' \
+     --env OS_USER_DOMAIN_NAME='Default' \
+     --env OS_PROJECT_DOMAIN_NAME='Default' \
+     --env OS_REGION_NAME='RegionOne' \
+     --env ALLOW_MODIFY_OPERATIONS='false' \
+     -- uvx --python 3.12 mcp-openstack-ops --type stdio
+   ```
+
+2. 비밀번호를 입력하고 Claude Code를 시작합니다. 시작할 때마다 이 줄을 쓰거나, 다른
+   방법으로 `OS_PASSWORD`를 export하세요.
+
+   ```bash
+   printf 'OpenStack password: '; read -rs OS_PASSWORD; echo; export OS_PASSWORD; claude
+   ```
+
+3. Claude에게 물어봅니다: `openstack-ops로 내 OpenStack 프로젝트의 인스턴스를 나열해줘.`
+
+전체 설정(사설 CA, endpoint, 포트, 제한값)을 담은 명령, 업그레이드, 등록 해제,
+HTTP 서버 연결은
+[Claude Code 가이드](docs/claude-code-guide.ko.md)에 있습니다.
+
+### 방법 C: Docker Compose로 OpenWebUI 사용
 
 필요한 것: Git, Compose 플러그인이 있는 Docker, 그리고 도구 호출(tool
 calling)을 지원하는 모델을 제공하는 OpenWebUI용 모델 공급자.
@@ -203,7 +242,7 @@ OpenWebUI 설정 전체, OpenAI reasoning 모델 설정, 문제 해결 방법이
 | 구성 | 가이드 |
 | --- | --- |
 | `uvx`, 소스 체크아웃, `mcp-remote`, 원격 커넥터를 쓰는 Claude Desktop | [Claude Desktop 가이드](docs/claude-desktop-guide.ko.md) |
-| Claude Code | [Claude Code 가이드](docs/claude-code-guide.ko.md) |
+| HTTP 서버를 쓰는 Claude Code | [Claude Code 가이드](docs/claude-code-guide.ko.md) |
 | `uvx`나 HTTP 서버를 쓰는 Codex(ChatGPT 데스크톱 앱, CLI, IDE 확장) | [Codex 가이드](docs/codex-guide.ko.md) |
 | MCPO(OpenAPI)를 거치는 OpenWebUI | [OpenWebUI 가이드](docs/openwebui-guide.ko.md) |
 | 사용자마다 자신의 OpenStack Application Credential로 인증 (실험 기능) | [다중 사용자 가이드](docs/multi-user-guide.ko.md) |
@@ -257,7 +296,8 @@ MCP-OpenStack-Ops는 [Glama](https://glama.ai/mcp/servers/call518/MCP-OpenStack-
 Credential(다중 사용자 모드, `streamable-http` 전용) 중 하나로 인증합니다. 지원
 여부는 클라이언트마다 다르며, 예를 들어 Claude Desktop 확장 번들은 password만
 지원하고, `claude_desktop_config.json`에서 `mcp-remote`를 쓰는 Claude Desktop은 둘 다
-지원합니다. `config.toml`에서 `uvx`로 시작하는 Codex는 password만 지원합니다. CLI와
+지원합니다. `config.toml`에서 `uvx`로 시작하는 Codex는 password만 지원하며, Claude
+Code도 `uvx`로 서버를 시작할 때는 같습니다. HTTP 서버에 연결하면 CLI와
 VS Code 확장으로 쓰는 Claude Code는 둘 다 지원하며, 다중 사용자 모드에서는 credential
 헤더를 `/mcp`가 아니라 등록 정보에 넣습니다([Application Credential
 헤더](docs/claude-code-guide.ko.md#다중-사용자-모드-application-credential-헤더) 참고).
@@ -296,7 +336,7 @@ VS Code 확장으로 쓰는 Claude Code는 둘 다 지원하며, 다중 사용�
 | [사용 가이드](docs/usage-guide.ko.md) | [분야별 요청 예시](docs/usage-guide.ko.md#분야별-요청-예시), 일괄·필터 작업, 작업 후 상태, 페이지 처리 |
 | [OpenWebUI 가이드](docs/openwebui-guide.ko.md) | Docker Compose 스택, 직접 MCP와 MCPO 비교, OpenWebUI 설정, 문제 해결 |
 | [Claude Desktop 가이드](docs/claude-desktop-guide.ko.md) | 확장 번들, `uvx`, 소스 체크아웃, `mcp-remote`, 원격 커넥터 |
-| [Claude Code 가이드](docs/claude-code-guide.ko.md) | Claude Code에 HTTP 서버 등록하기 |
+| [Claude Code 가이드](docs/claude-code-guide.ko.md) | Claude Code에 `uvx` 명령 하나로 서버 등록하기, HTTP 서버 등록하기 |
 | [Codex 가이드](docs/codex-guide.ko.md) | `uvx`와 HTTP 서버용 `config.toml` 항목, stdio 변수 전체 목록 |
 | [설정 가이드](docs/configuration.ko.md) | 명령줄 옵션, 환경 변수, [접근 모드별 `.env` 설정](docs/configuration.ko.md#접근-모드별-env-설정), endpoint, HTTPS, 여러 프로젝트, SDK 버전 |
 | [보안 가이드](docs/security.ko.md) | 클라이언트별 인증 지원 현황, 프로젝트 격리, 읽기 전용 기본값, Bearer 인증 |

@@ -82,27 +82,30 @@ it.
 ## Option 2: PyPI package with uvx
 
 `uvx` is included with [uv](https://docs.astral.sh/uv/). It downloads the
-`mcp-openstack-ops` package from PyPI, installs a suitable Python if needed, and
+`mcp-openstack-ops` package from PyPI, installs Python 3.12 if needed, and
 runs it in a cached tool environment; no clone is needed. Download it once
 before the first Claude Desktop launch:
 
 ```bash
-uvx mcp-openstack-ops --help
+uvx --python 3.12 mcp-openstack-ops --help
 ```
 
 The first run installs the latest release from
 [PyPI](https://pypi.org/project/mcp-openstack-ops/); later runs reuse the cached
 version and do not check for updates. To upgrade, run
-`uvx mcp-openstack-ops@latest --help` and restart Claude Desktop. To keep the
+`uvx --python 3.12 mcp-openstack-ops@latest --help` and restart Claude Desktop. To keep the
 same version on every computer, use an exact version such as
 `mcp-openstack-ops@X.Y.Z` in both the command and `args`.
+
+Keep `--python 3.12` in the command and `args`: the package supports only Python
+3.12, and without the option `uvx` can pick a newer installed version.
 
 ```json
 {
   "mcpServers": {
     "OpenStack-uvx": {
       "command": "uvx",
-      "args": ["mcp-openstack-ops", "--type", "stdio"],
+      "args": ["--python", "3.12", "mcp-openstack-ops", "--type", "stdio"],
       "env": {
         "OS_AUTH_HOST": "<keystone-host>",
         "OS_AUTH_PORT": "5000",
@@ -312,7 +315,9 @@ For option 1, a built bundle passed `mcpb validate`, and its unpacked
 Releases 3.7.1 to 3.7.4 have the bundle attached by the release workflow.
 Options 2-4 were checked with an MCP client using the same command, arguments,
 and environment. Option 2 was checked by installing the package from a local
-checkout with `uvx`, not by downloading it from PyPI. With server
+checkout with `uvx`, not by downloading it from PyPI; on
+2027-01-02 an MCP client started release 5.2.1 from PyPI with the option 2
+command and arguments and listed its tools, without calling OpenStack. With server
 authentication enabled, option 4 connected with the `Bearer ` value and was
 rejected without the prefix or with a wrong key. Option 4 in multi-user mode
 was checked on 2026-11-14 in Claude Desktop on Windows with `mcp-remote@0.15.2`

@@ -79,26 +79,29 @@ Claude Desktop의 **Settings > Developer > Edit Config**를 열거나 파일을 
 ## 방법 2: uvx로 PyPI 패키지 실행
 
 `uvx`는 [uv](https://docs.astral.sh/uv/)에 포함되어 있습니다. `mcp-openstack-ops`
-패키지를 PyPI에서 내려받고, 필요하면 알맞은 Python을 설치한 뒤 캐시된 도구
+패키지를 PyPI에서 내려받고, 필요하면 Python 3.12를 설치한 뒤 캐시된 도구
 환경에서 실행하므로 저장소를 복제할 필요가 없습니다. Claude Desktop을 처음
 실행하기 전에 한 번 내려받아 두세요.
 
 ```bash
-uvx mcp-openstack-ops --help
+uvx --python 3.12 mcp-openstack-ops --help
 ```
 
 처음 실행하면 [PyPI](https://pypi.org/project/mcp-openstack-ops/)의 최신 릴리스가
 설치되고, 이후에는 캐시된 버전을 다시 쓰며 업데이트를 확인하지 않습니다.
-업그레이드하려면 `uvx mcp-openstack-ops@latest --help`를 실행하고 Claude Desktop을
+업그레이드하려면 `uvx --python 3.12 mcp-openstack-ops@latest --help`를 실행하고 Claude Desktop을
 다시 시작하세요. 모든 컴퓨터에서 같은 버전을 쓰려면 명령과 `args` 모두에
 `mcp-openstack-ops@X.Y.Z` 같은 정확한 버전을 쓰세요.
+
+명령과 `args`의 `--python 3.12`는 빼지 마세요. 패키지는 Python 3.12만 지원하는데, 이
+옵션이 없으면 `uvx`가 설치된 더 새로운 버전을 고를 수 있습니다.
 
 ```json
 {
   "mcpServers": {
     "OpenStack-uvx": {
       "command": "uvx",
-      "args": ["mcp-openstack-ops", "--type", "stdio"],
+      "args": ["--python", "3.12", "mcp-openstack-ops", "--type", "stdio"],
       "env": {
         "OS_AUTH_HOST": "<keystone-host>",
         "OS_AUTH_PORT": "5000",
@@ -301,8 +304,9 @@ connector**에서 추가합니다. Claude는 사용자 컴퓨터가 아니라 An
 방식으로 변수 치환한 뒤 MCP 클라이언트로 실행했습니다. 3.7.1부터 3.7.4까지의
 릴리스에는 릴리스 workflow가 번들을 첨부했습니다. 방법 2~4는 같은 명령, 인자, 환경으로
 MCP 클라이언트에서 확인했습니다. 방법 2는 PyPI에서 내려받은 것이 아니라 로컬
-체크아웃을 `uvx`로 설치해서 확인했습니다. 서버 인증을 켠 상태에서 방법 4는
-`Bearer ` 값으로 연결되었고, 접두사가 없거나 키가 틀리면 거부되었습니다. 다중 사용자
+체크아웃을 `uvx`로 설치해서 확인했습니다. 2027-01-02에는 MCP 클라이언트가 방법 2의 명령과
+인자로 PyPI의 릴리스 5.2.1을 시작해 도구를 나열했으며, OpenStack은 호출하지
+않았습니다. 서버 인증을 켠 상태에서 방법 4는 `Bearer ` 값으로 연결되었고, 접두사가 없거나 키가 틀리면 거부되었습니다. 다중 사용자
 모드의 방법 4는 2026-11-14에 Windows의 Claude Desktop에서 `mcp-remote@0.15.2`로 Docker
 Compose 서버에 연결해 확인했습니다. member의 Application Credential은 자기 프로젝트만
 조회했고, cross-project 조회를 켜면 그 Role이 허용하는 프로젝트를 조회했으며, 서버

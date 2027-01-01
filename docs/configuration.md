@@ -81,9 +81,11 @@ them. Multi-user mode also answers with JSON instead of an event stream.
 
 ## Local stdio clients
 
-Claude Desktop (options 2 and 3 of the [Claude Desktop guide](claude-desktop-guide.md))
-and [Codex](codex-guide.md) start the server themselves over stdio and pass its
-settings as the `env` values in their own configuration file. The variables
+Claude Desktop (options 2 and 3 of the [Claude Desktop guide](claude-desktop-guide.md)),
+[Codex](codex-guide.md) and Claude Code ([option 1](claude-code-guide.md#option-1-one-command-with-uvx))
+start the server themselves over stdio and pass its settings as the `env` values
+in their own configuration file; `claude mcp add --env` writes them for Claude
+Code, with `OS_PASSWORD` as a reference to the shell variable. The variables
 fall into four groups:
 
 | Group | Variables | If omitted |
@@ -175,7 +177,7 @@ restart it after changing `RALLY_REPORT_DIR`.
 | --- | --- |
 | Docker Compose | In `docker-compose.yml`, uncomment the `mcp-server` volume `/var/www/html:/rally-reports:ro` and change the host side to your report directory. In `.env`, set `RALLY_REPORT_DIR=/rally-reports`, the path inside the container. Then run `docker compose up -d --force-recreate mcp-server` |
 | Claude Desktop extension bundle | Choose the directory in the extension's **Rally report directory** field |
-| Claude Desktop (`uvx` or source checkout), Codex | Add `RALLY_REPORT_DIR` to the server's `env` in the client configuration. A source checkout reads `.env` only when it first connects to OpenStack, which is after the tools are registered, so a value only in `.env` has no effect |
+| Claude Desktop (`uvx` or source checkout), Codex, Claude Code (`uvx`) | Add `RALLY_REPORT_DIR` to the server's `env` in the client configuration. A source checkout reads `.env` only when it first connects to OpenStack, which is after the tools are registered, so a value only in `.env` has no effect |
 | HTTP server started by hand | Export `RALLY_REPORT_DIR` before starting the server |
 
 ## OpenStack endpoint topology

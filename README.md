@@ -107,13 +107,13 @@ troubleshooting, security, batch actions, and multi-tool reports.
 
 You need an OpenStack account (Keystone host, project, user name, password)
 whose APIs are reachable from the computer that runs the server. Pick one of
-the two paths below; both start read-only.
+the three paths below; all of them start read-only.
 
 ![Flow diagram of the Quick Start](img/MCP-Workflow-of-Quickstart-Tutorial.png)
 
 <a id="claude-desktop-integration"></a>
 
-### Option A: Claude Desktop with the extension bundle (fastest)
+### Option A: Claude Desktop with the MCPB extension bundle (fastest)
 
 1. Download `mcp-openstack-ops-<version>.mcpb` from the latest
    [GitHub Release](https://github.com/call518/MCP-OpenStack-Ops/releases).
@@ -128,7 +128,47 @@ Other Claude Desktop setups (`uvx`, a source checkout, the Docker server
 through `mcp-remote`, a remote connector) are in the
 [Claude Desktop guide](docs/claude-desktop-guide.md).
 
-### Option B: OpenWebUI with Docker Compose
+### Option B: Claude Code CLI with one command
+
+Requirements: [Claude Code](https://code.claude.com/docs/en/setup) and
+[uv](https://docs.astral.sh/uv/getting-started/installation/), which includes
+`uvx`.
+
+1. Replace the `<...>` values, change the defaults your cloud does not use, and
+   run this in a bash or zsh terminal. Leave `${OS_PASSWORD}` as it is: only
+   this reference is saved, not the password.
+
+   ```bash
+   uvx --python 3.12 mcp-openstack-ops --help
+
+   claude mcp add --scope user openstack-ops \
+     --env OS_AUTH_HOST='<keystone-host>' \
+     --env OS_AUTH_PORT='5000' \
+     --env OS_PROJECT_NAME='<project>' \
+     --env OS_USERNAME='<user>' \
+     --env OS_PASSWORD='${OS_PASSWORD}' \
+     --env OS_AUTH_PROTOCOL='http' \
+     --env OS_USER_DOMAIN_NAME='Default' \
+     --env OS_PROJECT_DOMAIN_NAME='Default' \
+     --env OS_REGION_NAME='RegionOne' \
+     --env ALLOW_MODIFY_OPERATIONS='false' \
+     -- uvx --python 3.12 mcp-openstack-ops --type stdio
+   ```
+
+2. Enter the password and start Claude Code. Use this line every time you start
+   it, or export `OS_PASSWORD` another way:
+
+   ```bash
+   printf 'OpenStack password: '; read -rs OS_PASSWORD; echo; export OS_PASSWORD; claude
+   ```
+
+3. Ask Claude: `Use openstack-ops to list the instances in my OpenStack project.`
+
+The command with every setting (private CA, endpoints, ports, limits), upgrades,
+removal and connecting to an HTTP server are in the
+[Claude Code guide](docs/claude-code-guide.md).
+
+### Option C: OpenWebUI with Docker Compose
 
 Requirements: Git, Docker with the Compose plugin, and a model provider for
 OpenWebUI whose model supports tool calling.
@@ -204,7 +244,7 @@ troubleshooting.
 | Setup | Guide |
 | --- | --- |
 | Claude Desktop with `uvx`, a source checkout, `mcp-remote`, or a remote connector | [Claude Desktop guide](docs/claude-desktop-guide.md) |
-| Claude Code | [Claude Code guide](docs/claude-code-guide.md) |
+| Claude Code with an HTTP server | [Claude Code guide](docs/claude-code-guide.md) |
 | Codex (ChatGPT desktop app, CLI, IDE extension) with `uvx` or an HTTP server | [Codex guide](docs/codex-guide.md) |
 | OpenWebUI through MCPO (OpenAPI) | [OpenWebUI guide](docs/openwebui-guide.md) |
 | Each user signs in with their own OpenStack Application Credential (experimental) | [Multi-user guide](docs/multi-user-guide.md) |
@@ -260,7 +300,8 @@ default) or per-user Application Credentials (multi-user mode, `streamable-http`
 only). Support differs by client; for example, the Claude Desktop extension
 bundle supports only the password, while Claude Desktop with `mcp-remote` in
 `claude_desktop_config.json` supports both. Codex started with `uvx` from
-`config.toml` supports only the password. Claude Code, as the CLI or the VS Code
+`config.toml` supports only the password, and so does Claude Code when it starts
+the server with `uvx`. With an HTTP server, Claude Code, as the CLI or the VS Code
 extension, supports both; in multi-user mode the credential headers go into the
 registration, not into `/mcp` (see
 [Application Credential headers](docs/claude-code-guide.md#multi-user-mode-application-credential-headers)).
@@ -297,7 +338,7 @@ To change the SDK version for an older release, see
 | [Usage guide](docs/usage-guide.md) | [Example queries by area](docs/usage-guide.md#example-queries-by-area), bulk and filtered actions, post-action status, pagination |
 | [OpenWebUI guide](docs/openwebui-guide.md) | Docker Compose stack, direct MCP versus MCPO, OpenWebUI settings, troubleshooting |
 | [Claude Desktop guide](docs/claude-desktop-guide.md) | Extension bundle, `uvx`, source checkout, `mcp-remote`, remote connector |
-| [Claude Code guide](docs/claude-code-guide.md) | Registering the HTTP server in Claude Code |
+| [Claude Code guide](docs/claude-code-guide.md) | Registering the server in Claude Code with one `uvx` command, or an HTTP server |
 | [Codex guide](docs/codex-guide.md) | `config.toml` entries for `uvx` and an HTTP server, with every stdio variable |
 | [Configuration guide](docs/configuration.md) | Command-line options, environment variables, [access modes and `.env` settings](docs/configuration.md#access-modes-and-env-settings), endpoints, HTTPS, multiple projects, SDK version |
 | [Security guide](docs/security.md) | Authentication support by client, project isolation, read-only default, Bearer authentication |

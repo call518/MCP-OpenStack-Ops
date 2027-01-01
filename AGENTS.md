@@ -8,8 +8,8 @@ Git writes, external publication, or changes to existing cloud resources.
 README.md is the first page a new visitor reads. Keep it short and in this order:
 what the project is, what it can do, the Quick Start, and pointers to details.
 
-- The Quick Start covers only Claude Desktop with the `.mcpb` bundle and OpenWebUI
-  with Docker Compose. Keep it condensed and runnable; put other installation
+- The Quick Start covers only Claude Desktop with the `.mcpb` bundle, Claude Code
+  CLI with one `uvx` registration command, and OpenWebUI with Docker Compose. Keep it condensed and runnable; put other installation
   types, full settings, and troubleshooting in the matching `docs/` guide and
   link to it.
 - When behavior, settings, or installation steps change, update the affected

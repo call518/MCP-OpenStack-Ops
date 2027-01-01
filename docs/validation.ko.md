@@ -1326,3 +1326,24 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   67108864가 표시되었으며, 새 설치였는지 업데이트였는지는 기록되지 않았습니다. 사용자는
   빈 기본값이 없는 5.1.4도 비교했으며, Rally 리포트 디렉터리를 비웠을 때의 문제가
   5.1.5에서 고쳐졌다고 보고했습니다. Docker Compose 마운트는 점검하지 않았습니다.
+- **Claude Code `uvx` 등록 점검 (2027-01-02, partial, PyPI 릴리스 5.2.1):** Linux의
+  Claude Code 2.1.358과 임시 설정 디렉터리로 점검했습니다. 문서의 `claude mcp add`
+  명령은 변수 10개(README)와 26개(Claude Code 가이드)를 가진 stdio 서버로 저장되었고,
+  `OS_PASSWORD`는 `${OS_PASSWORD}` 문자열로 저장되었습니다. 자기 환경을 기록하는 대역
+  서버로 확인한 결과, Claude Code는 export된 `OS_PASSWORD` 값을 전달했고 export하지
+  않으면 치환되지 않은 문자열을 전달했습니다. Claude Code가 아닌 MCP 클라이언트로 저장된
+  변수 26개와 더미 비밀번호를 써서 실제 서버를 시작하자 도구 72개를 나열했고 `set_*`
+  도구는 없었습니다. 접근 가능한 OpenStack이 없어 `get_instance`는 연결 오류를
+  반환했으며, OpenStack까지의 경로는 **Live unverified**입니다. `OS_AUTH_PORT`가 없어도
+  서버는 연결되었지만 `get_instance`는 `Missing required OpenStack environment variables`로
+  실패했습니다. `--python 3.12`가 없으면 uv 0.13.10은 패키지 요구 범위
+  `>=3.12,<3.13`을 벗어난 설치된 Python 3.15.1로 실행했고, 서버는 그래도
+  시작되었습니다. 비밀번호 입력 명령은 bash와 zsh에서 확인했습니다. Claude Code 세션
+  안에서 실제 서버의 연결과 Windows 셸은 점검하지 않았습니다. 문서만 바꾸었으므로 단위
+  테스트는 다시 실행하지 않았습니다.
+- **`--python 3.12`를 넣은 `uvx` 예시 (2027-01-02, partial, PyPI 릴리스 5.2.1):** MCP
+  클라이언트로 Claude Desktop 방법 2와 Codex 방법 1 예시의 명령, 인자, `env`를 써서 서버를
+  시작했고, 각각 도구 72개를 나열했습니다. OpenStack API는 호출하지 않았고, Claude
+  Desktop과 Codex 자체에서는 점검하지 않았습니다. Claude Code 가이드의 Bearer 토큰 입력
+  명령은 bash와 zsh에서 확인했습니다. `scripts/run-mcp-inspector-pypi.sh`도 같은 옵션을
+  쓰도록 바꾸었으며 구문만 점검했습니다.

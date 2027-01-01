@@ -1571,3 +1571,28 @@ an earlier full summary.
   update was not recorded. The user also compared 5.1.4, which lacks the
   empty defaults, and reported that its problem with the empty Rally report
   directory is fixed in 5.1.5. Docker Compose mounts were not checked.
+- **Claude Code `uvx` registration check (2027-01-02; partial; PyPI release
+  5.2.1):** Claude Code 2.1.358 on Linux with a temporary configuration
+  directory. The documented `claude mcp add` commands were saved as a stdio
+  server with 10 variables (README) and 26 variables (Claude Code guide);
+  `OS_PASSWORD` was saved as the text `${OS_PASSWORD}`. With a stand-in
+  server that recorded its environment, Claude Code passed the value of the
+  exported `OS_PASSWORD`, and the unreplaced text when it was not exported. An
+  MCP client, not Claude Code, started the real server with the 26 saved
+  variables and a dummy password: it listed 72 tools, none of them `set_*`. No
+  OpenStack was reachable, so `get_instance` returned a connection error and
+  the path to OpenStack is **Live unverified**. Without `OS_AUTH_PORT` the
+  server also connected, but `get_instance` failed with
+  `Missing required OpenStack environment variables`. Without `--python 3.12`,
+  uv 0.13.10 ran the package on the installed Python 3.15.1, outside its
+  `>=3.12,<3.13` requirement; the server still started. The password prompt
+  was checked in bash and zsh. The connection of the real server inside a
+  Claude Code session and Windows shells were not checked. Documentation only
+  changed; the unit tests were not rerun.
+- **`uvx` examples with `--python 3.12` (2027-01-02; partial; PyPI release
+  5.2.1):** an MCP client started the server with the command, arguments and
+  `env` of the Claude Desktop option 2 and Codex option 1 examples; each listed
+  72 tools. No OpenStack API was called, and Claude Desktop and Codex
+  themselves were not checked. The Bearer token prompt in the Claude Code guide
+  was checked in bash and zsh. `scripts/run-mcp-inspector-pypi.sh` now uses the
+  same option; only its syntax was checked.
